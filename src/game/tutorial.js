@@ -1,0 +1,130 @@
+/*
+    Tutorial freeze-frame prompts (design 5.3, 5.4): the first fox, hawk and boar telegraph of a save
+    - 0.25 s into the telegraph (0.3 s for the hawk) the game freezes (Juice.freeze, time scale 0)
+    - Everything but the danger lane, the hare and the attacker is dimmed; the two directions that leave the line
+      pulse beside the hare (keycaps, or swipe arrows on a touch device) under a big "JINK!"
+    - It waits for a press that leaves the line, kept for the next tick as a buffered turn, then the game runs on;
+      a press along the line is dropped; nothing else is needed, the same word and gesture teach all three
+    - Seen once per save (Save.data.tutorial); Options > REPLAY TUTORIAL clears the flags
+    - Off in the attract demo and in headless runs unless a test turns it on (Tutorial.enabledInHeadless)
+*/
+
+'use strict';
+
+const TUTORIAL_KINDS = ['fox', 'hawk', 'boar'];
+
+const Tutorial =
+{
+    active: undefined,        // {attack, kind, start (real time)}
+    enabledInHeadless: false,
+
+    reset()
+    {
+        this.active && Juice.freeze(false);
+        this.active = undefined;
+    },
+
+    /** The prompt kind for a predator, or undefined */
+    kindOf(pred) { return pred instanceof Fox ? 'fox' : pred instanceof Hawk ? 'hawk' : pred instanceof Boar ? 'boar' : undefined; },
+
+    /** Has this kind been taught on this save? */
+    seen(kind) { return !Save.data || !!Save.data.tutorial[kind]; },
+
+    /** From the play scene's updatePost (it runs frozen too): start a prompt, or wait for the answer */
+    update(scene)
+    {
+        if (headlessMode && !this.enabledInHeadless) return;
+        if (scene.isDemo) return;
+        if (this.active)
+            return this.answer(scene);
+        if (scene.state !== 'play') return;
+        const a = Director.attacks[0];
+        if (!a || a.phase !== 'telegraph') return;
+        const kind = this.kindOf(a.pred);
+        if (!kind || this.seen(kind)) return;
+        const wait = kind === 'hawk' ? .3 : .25;
+        if (time - a.start < wait) return;
+        this.active = {attack: a, kind, start: timeReal};
+        Juice.freeze(true);
+        sfxPlay('ready');
+    },
+
+    // a press that leaves the line ends it; one along the line is dropped
+    answer(scene)
+    {
+        const t = this.active, a = t.attack;
+        if (scene.state !== 'play' || !Director.attacks.includes(a))
+            return this.finish(scene, false);
+        const press = Input.press;
+        if (press < 0) return;
+        if (press % 2 === a.axis)
+        {
+            Input.frozenPress = DIR_NONE;
+            return;
+        }
+        Input.frozenPress = press; // the hare takes it on the next tick, a buffered turn
+        this.finish(scene, true);
+    },
+
+    finish(scene, answered)
+    {
+        const t = this.active;
+        this.active = undefined;
+        Juice.freeze(false);
+        if (Save.data)
+        {
+            Save.data.tutorial[t.kind] = true;
+            Save.write();
+        }
+        answered && sfxPlay('go');
+    },
+
+    /** Forget what was taught (Options) */
+    replay()
+    {
+        for (const kind of TUTORIAL_KINDS)
+            Save.data.tutorial[kind] = false;
+        Save.data.tutorial.thump = false;
+        Save.write();
+    },
+
+    /** The prompt, drawn over everything in screen space */
+    render(scene)
+    {
+        const t = this.active;
+        if (!t) return;
+        const a = t.attack, hare = scene.hare;
+        const s = worldToScreen(a.lineStart()), e = worldToScreen(a.lineEnd()), h = worldToScreen(hare.pos);
+        const p = worldToScreen(a.pred.pos);
+
+        // dim everything but a band along the lane and circles around the hare and the attacker
+        const context = mainContext;
+        context.save();
+        context.beginPath();
+        context.rect(0, 0, 480, 270);
+        const pad = 14;
+        context.rect(min(s.x, e.x, h.x) - pad, min(s.y, e.y, h.y) - pad,
+            abs(max(s.x, e.x, h.x) - min(s.x, e.x, h.x)) + pad * 2, abs(max(s.y, e.y, h.y) - min(s.y, e.y, h.y)) + pad * 2);
+        context.moveTo(p.x + 20, p.y);
+        context.arc(p.x, p.y, 20, 0, PI * 2, true);
+        context.fillStyle = PALC.p.withAlpha(.55).toString();
+        context.fill('evenodd');
+        context.restore();
+
+        // the two ways off the line, pulsing beside the hare, under JINK!
+        const pulse = (timeReal * 3 | 0) % 2, r = 20 + pulse;
+        const glyph = ['^', '>', 'V', '<'];
+        for (const d of [0, 1, 2, 3])
+        {
+            if (d % 2 === a.axis) continue;
+            const x = round(h.x + DIR_X[d] * r), y = round(h.y - DIR_Y[d] * r);
+            hudRect(x - 7, y - 7, 14, 14, PAL.k);
+            hudRect(x - 6, y - 6, 12, 12, pulse ? PAL.u : PAL.c);
+            hudText(glyph[d], x + 1, y - 3, {color: PALC.k, shadow: false});
+        }
+        const top = h.y - 52 >= 38 ? h.y - 52 : min(h.y + 30, 226); // above the hare, or under it near the top
+        hudText('JINK!', h.x, top, {scale: 3, color: PALC.u});
+        hudText(isTouchDevice ? 'SWIPE OFF THE RED LINE' : 'TURN OFF THE RED LINE', h.x, top + 26,
+            {color: PALC.c});
+    },
+};

@@ -1,0 +1,4 @@
+# build output (tools/build-release.sh)
+dist/
+jink-itch.zip
+.DS_Store

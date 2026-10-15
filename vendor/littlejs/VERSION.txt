@@ -1,0 +1,1 @@
+littlejsengine 1.27.0 from https://registry.npmjs.org/littlejsengine/-/littlejsengine-1.27.0.tgz (sha512 verified 2026-10-15)

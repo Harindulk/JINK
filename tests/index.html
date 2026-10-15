@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JINK! tests</title>
+<style>
+    body { background: #2b1d24; color: #f4ead2; font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; margin: 16px; }
+    h1 { font-size: 16px; margin: 0 0 8px; }
+    #summary { font-weight: bold; margin-bottom: 12px; }
+    .pass { color: #86b752; }
+    .fail { color: #e2483d; }
+    .run { color: #f5c542; }
+    .detail { color: #a3aec2; margin-left: 4ch; white-space: pre-wrap; }
+    .detail.fail { color: #e8a0b4; }
+</style>
+</head>
+<body>
+<h1>JINK! headless tests (dev only, design 10.8)</h1>
+<div id="summary" class="run">running...</div>
+<div id="results"></div>
+<!-- the engine, then headless and manual stepping before main.js calls engineInit -->
+<script src="../vendor/littlejs/littlejs.js"></script>
+<script>
+    setHeadlessMode(true);
+    setEngineManualStep(true);
+</script>
+<!-- the game's own scripts, in index.html's order -->
+<script src="../src/lib/pixelart.js"></script>
+<script src="../src/config.js"></script>
+<script src="../src/audio/sfx.js"></script>
+<script src="../src/audio/music.js"></script>
+<script src="../src/art/sprites.js"></script>
+<script src="../src/art/ground.js"></script>
+<script src="../src/input.js"></script>
+<script src="../src/juice.js"></script>
+<script src="../src/save.js"></script>
+<script src="../src/meta/medals.js"></script>
+<script src="../src/level/stages.js"></script>
+<script src="../src/level/field.js"></script>
+<script src="../src/game/director.js"></script>
+<script src="../src/game/score.js"></script>
+<script src="../src/game/trail.js"></script>
+<script src="../src/game/gridMover.js"></script>
+<script src="../src/game/props.js"></script>
+<script src="../src/game/bale.js"></script>
+<script src="../src/game/fx.js"></script>
+<script src="../src/game/hare.js"></script>
+<script src="../src/game/predator.js"></script>
+<script src="../src/game/fox.js"></script>
+<script src="../src/game/boar.js"></script>
+<script src="../src/game/hawk.js"></script>
+<script src="../src/game/leveret.js"></script>
+<script src="../src/game/thump.js"></script>
+<script src="../src/game/tutorial.js"></script>
+<script src="../src/game/ambience.js"></script>
+<script src="../src/game/bot.js"></script>
+<script src="../src/ui/font.js"></script>
+<script src="../src/ui/hud.js"></script>
+<script src="../src/ui/menu.js"></script>
+<script src="../src/scenes/menus.js"></script>
+<script src="../src/scenes/title.js"></script>
+<script src="../src/scenes/stageSelect.js"></script>
+<script src="../src/scenes/ending.js"></script>
+<script src="../src/scenes/play.js"></script>
+<script src="../src/main.js"></script>
+<!-- dev helpers (the smart bot), then the tests -->
+<script src="bot.js"></script>
+<script src="tests.js"></script>
+</body>
+</html>

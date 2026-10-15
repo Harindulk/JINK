@@ -1,0 +1,7 @@
+Picked from "The Essential Retro Video Game Sound Effects Collection [512 sounds]" by Juhani Junkala (CC0)
+https://opengameart.org/content/512-sound-effects-8-bit-style
+found.wav   <- General Sounds/Coins/sfx_coin_double2.wav
+bank.wav    <- General Sounds/Coins/sfx_coin_single3.wav
+caught.wav  <- General Sounds/Simple Damage Sounds/sfx_damage_hit10.wav
+crash.wav   <- General Sounds/Impacts/sfx_sounds_impact12.wav
+select.wav  <- General Sounds/Menu Sounds/sfx_menu_select1.wav
