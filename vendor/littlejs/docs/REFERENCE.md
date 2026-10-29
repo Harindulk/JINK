@@ -640,10 +640,11 @@ EngineObject.update()                              // Update object, called auto
 EngineObject.render()                              // Render object, called automatically
 EngineObject.destroy(immediate=false)              // Destroy this object and children, removed at the end of the frame;
                                                    // immediate cuts attached emitters off instead of letting them finish
-EngineObject.collideWithTile(tileData, pos)        // Tile collision resolve check
+EngineObject.collideWithTile(tileData, pos, isHit) // Tile collision resolve check, isHit false for places only tried
 EngineObject.collideWithObject(object, push)       // Object collision resolve check, push is 3D only
 EngineObject.getAliveTime()                        // How long since object was created
 EngineObject.getSpeed()                            // Length of the velocity
+EngineObject.getVelocityAtPoint(pos)               // Velocity of a world point on it, its spin included
 EngineObject.applyAcceleration(acceleration)       // Apply acceleration
 EngineObject.applyForce(force)                     // Apply force
 EngineObject.getMirrorSign()                       // Get mirror direction (1 or -1)
@@ -818,6 +819,7 @@ ParticleEmitter(pos, angle, emitSize, emitTime, emitRate, emitConeAngle, tileInf
 emitter.trailScale / velocityInheritance / restitution / friction / emitCircle // More settings, set after making it
 emitter.particleCreateCallback / particleDestroyCallback / particleCollideCallback // Called with each particle
 emitter.particleUpdateCallback // Called with each particle every update, after it moves
+emitter.finishCallback  // Called once with the emitter when its last particle is gone, not on destroy(true)
 emitter.scale = 1         // grows the whole effect: spawn area, sizes, speed and fall; each particle keeps its own
 emitter.gravity = 0       // the effect's own fall per frame, added to world gravity times gravityScale
 ParticleEmitter.emitParticle()           // Spawn one particle
@@ -1191,7 +1193,8 @@ class LavaTile extends EngineObject {
 
 ```javascript
 new PostProcessPlugin(shaderCode, includeMainCanvas=false, feedbackTexture=false) // call in gameInit; with no
-                               // shaderCode the image passes through unchanged
+                               // shaderCode the image passes through unchanged, and one effect may be given alone,
+                               // new PostProcessPlugin(postProcessVignette()), which postProcessEffects joins
 postProcess                    // Global instance created by the plugin
 postProcessBloom(threshold=.6, strength=1, size=6, includeMainCanvas=false) // set up a ready made bloom effect, so
                                // bright colors and lights glow; threshold is where the glow starts, and the 2D canvas
@@ -1391,6 +1394,11 @@ render3D.fogColor = undefined         // uses canvasClearColor when undefined
 render3D.fogStart = 20; render3D.fogEnd = 100 // e.g., both 0 by default which is no fog; measured by camera distance,
                                               // fogEnd 0 disables fog; additive draws fade out with distance instead
                                               // of taking the fog color, since adding it would brighten them
+render3D.fogDepth = true              // false by default; measure fog by depth along the view instead of distance
+                                      // from the camera, even across the screen like a classic depth fog
+render3D.fogFadeStart = 400; render3D.fogFadeEnd = 533 // e.g., both 0 by default for no fade; see through draws fade
+                                      // to transparent between these, measured like the fog, so distant things melt
+                                      // into a sky or backdrop drawn behind them; opaque draws stay solid
 render3D.gravity = vec3(0, -.01, 0) // e.g., vec3() by default so nothing falls; objects with a mass fall by this each
                                     // frame, times their gravityScale, and slow by their damping, which is 1 by
                                     // default for no slowing
@@ -1865,6 +1873,7 @@ emitter3D.gravityScale = 0 // a share of render3D.gravity added on top of its ow
 // untextured particles are soft round dots, textured ones are billboards of the tile
 emitter.collideLevel = false // particles hit the height maps and voxel maps, bounce by restitution, slide by friction
                              // only: not solid objects, as 2D particles hit only tile layers
+emitter.finishCallback // as in 2D, called once with the emitter when its last particle is gone
 emitter.particleCreateCallback / particleUpdateCallback / particleCollideCallback / particleDestroyCallback
                        // as in 2D, each given a Particle3D {pos, velocity, age, lifeTime, emitter, destroy()}, one object
                        // the emitter reuses, so copy what you keep; the collide callback gets (particle, level, pos) and
@@ -2154,8 +2163,9 @@ new Box2dStaticObject(pos, size, tileInfo, angle, color, renderOrder)     // Imm
 new Box2dKinematicObject(pos, size, tileInfo, angle, color, renderOrder)  // Moves but ignores forces
 new Box2dTileLayer(tileLayer)                                  // Static collision from a TileCollisionLayer, built now
 b.buildCollision(friction=.2, restitution=0)                   // Build it again after changing the collision data
-obj.beginContact(otherObject, fixture, otherFixture) // override; fixture is which of this object's shapes touched,
-obj.endContact(otherObject, fixture, otherFixture)   // as addBox and the others returned it, like a foot sensor
+obj.beginContact(otherObject, fixture, otherFixture, impactSpeed) // override; fixture is which of this object's
+obj.endContact(otherObject, fixture, otherFixture)   // shapes touched, as addBox and the others returned it, like a
+// foot sensor; impactSpeed is how fast they closed along the normal as they hit, spin included, 0 for a sensor
 // In beginContact/endContact the world is stepping: destroys and setTransform, setBodyType and setMassData
 // wait until after the step, and creating objects, fixtures or joints there is not allowed
 
@@ -2187,6 +2197,7 @@ obj.setGravityScale(scale=1)
 obj.setMassData(localCenter, mass, momentOfInertia) // undefined leaves that one as it is, inertia is about the
                                                     // center of mass
 obj.getMass() / getCenterOfMass() / getInertia() // the center of mass in world space, setMassData takes a local one
+obj.getVelocityAtPoint(pos)            // Velocity of a world point on the body, its spin included
 
 // Raycasting and queries
 box2d.raycast(start, end, includeSensors=false)    // Returns the closest Box2dRaycastResult or undefined; sensors
@@ -2523,6 +2534,7 @@ saveDataURL(url, filename='download', revokeTime)           // Save url to a fil
 // Debug settings
 debug                // Is debug enabled?
 debugPointSize = .5  // Size to render debug points by default
+debugLineWidth = 2   // Width in pixels of debug outlines, setDebugLineWidth(width)
 debugKey = 'Escape'  // Key code used to toggle debug mode
 debugKeysAlways = false // The number and +/- keys work with the overlay closed too, setDebugKeysAlways(enable=true)
 debugOverlay         // Is the debug overlay active? setDebugOverlay(show=true) opens or closes it from code

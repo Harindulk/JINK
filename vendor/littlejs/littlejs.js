@@ -35,7 +35,7 @@ const engineName = 'LittleJS';
  *  @type {string}
  *  @default
  *  @memberof Engine */
-const engineVersion = '1.27.0';
+const engineVersion = '1.27.2';
 
 /** Frames per second to update
  *  @type {number}
@@ -1177,6 +1177,13 @@ const debug = true;
  *  @memberof Debug */
 const debugPointSize = .5;
 
+/** Width in pixels of the outlines debug shapes are drawn with, the physics boxes and the tile collision view
+ *  among them; larger makes them easier to see
+ *  @type {number}
+ *  @default
+ *  @memberof Debug */
+let debugLineWidth = 2;
+
 /** True if watermark with FPS should be shown, false in release builds
  *  @type {boolean}
  *  @default
@@ -1700,7 +1707,7 @@ function debugRender()
     {
         // draw debug primitives, the line width put back after so the game's next frame starts as it would in release
         debugContext.save();
-        debugContext.lineWidth = 2;
+        debugContext.lineWidth = debugLineWidth;
         debugPrimitives.forEach(p=>
         {
             debugContext.save();
@@ -4526,6 +4533,11 @@ function setSoundPauseWhenHidden(pause) { soundPauseWhenHidden = pause; }
  *  @memberof Debug */
 function setDebugWatermark(show) { debugWatermark = show; }
 
+/** Set the width in pixels of the outlines debug shapes are drawn with
+ *  @param {number} width
+ *  @memberof Debug */
+function setDebugLineWidth(width) { debugLineWidth = width; }
+
 /** Set key code used to toggle debug mode, Esc by default
  *  @param {string} key
  *  @memberof Debug */
@@ -4607,7 +4619,7 @@ function engineObjectBulletSweep(object, from, to)
             if (!data || tileCollisionOneWayPass(layer, x, y, from.x, from.y)) continue;
             const tilePos = vec2(cell.x, cell.y), entry = engineObjectRayEntry(from, to, tilePos);
             object.pos = entry.pos;
-            if (!object.collideWithTile(data, tilePos))
+            if (!object.collideWithTile(data, tilePos, true))
             {
                 if (object.destroyed) return false; // nor the other layers' tiles in this cell
                 continue;
@@ -4654,6 +4666,29 @@ function engineObjectBulletSweep(object, from, to)
 // where an object was before this frame's moves, for a one way test: kept by the update when a one way solid is in
 // it, or where it is when updatePhysics is called on its own
 function engineObjectStartPos(o) { return engineObjectsOneWayStart?.get(o) || o.pos; }
+
+// debug only: where each child was last placed from its parent, [x, y, angle], so a pos or angle the game set on it,
+// which its parent's transform puts back at once, can be said once; a WeakMap keeps the objects' own shape
+const engineObjectChildPlacedAt = new WeakMap;
+let engineObjectChildWarned = false;
+function engineObjectChildPlaced(o)
+{
+    const placed = engineObjectChildPlacedAt.get(o);
+    if (placed)
+        placed[0] = o.pos.x, placed[1] = o.pos.y, placed[2] = o.angle;
+    else
+        engineObjectChildPlacedAt.set(o, [o.pos.x, o.pos.y, o.angle]);
+}
+function engineObjectChildCheck(o)
+{
+    const placed = engineObjectChildPlacedAt.get(o);
+    if (!placed || engineObjectChildWarned) return;
+    const posSet = o.pos.x !== placed[0] || o.pos.y !== placed[1], angleSet = o.angle !== placed[2];
+    if (!posSet && !angleSet) return;
+    engineObjectChildWarned = true;
+    console.warn(`a child object's ${posSet ? 'pos' : 'angle'} was set, but its parent places it each frame: ` +
+        `set its ${posSet ? 'localPos' : 'localAngle'} instead, which is relative to the parent`, o);
+}
 
 /**
  * LittleJS Object Base Object Class
@@ -4824,6 +4859,9 @@ class EngineObject
         const parent = this.parent;
         if (parent)
         {
+            // in a debug build, a pos or angle the game set on a child is said once, since it is placed over here
+            debug && engineObjectChildCheck(this);
+
             // compose with parent transform inline to avoid intermediate vector allocs
             const mirror = parent.getMirrorSign();
             const lp = this.localPos, pp = parent.pos;
@@ -4836,6 +4874,7 @@ class EngineObject
             else
                 this.pos.set(lx + pp.x, ly + pp.y);
             this.angle = mirror*this.localAngle + pa;
+            debug && engineObjectChildPlaced(this);
         }
 
         // update children
@@ -5058,13 +5097,18 @@ class EngineObject
         {
             // check collision against tiles, one way tiles go by where it was; put back after, a callback may throw
             const fromObject = tileCollisionFromObject, fromPos = tileCollisionFromPos;
+            const hitObject = tileCollisionHitObject;
             tileCollisionFromObject = this, tileCollisionFromPos = oldPos;
             try
             {
                 this.isBullet ? this.updatePhysicsBullet(oldPos, gravityY, wasFalling) :
                     this.updatePhysicsTiles(oldPos, gravityY, wasFalling);
             }
-            finally { tileCollisionFromObject = fromObject, tileCollisionFromPos = fromPos; }
+            finally
+            {
+                tileCollisionFromObject = fromObject, tileCollisionFromPos = fromPos;
+                tileCollisionHitObject = hitObject;
+            }
         }
     }
 
@@ -5108,7 +5152,11 @@ class EngineObject
     /** @private */
     updatePhysicsTiles(oldPos, gravityY, wasFalling)
     {
+        // the first test is where the move put it, so the tiles it asks about are hits; the tests after it only try
+        // places to find which side it hit and where it can go
+        tileCollisionHitObject = this;
         const hitLayer = tileCollisionTest(this.pos, this.size, this);
+        tileCollisionHitObject = undefined;
         if (hitLayer)
         {
             // if already was stuck in collision, don't do anything
@@ -5237,15 +5285,20 @@ class EngineObject
 
     /** Called to check if a tile collision should be resolved. Return true for physics to resolve the collision or false to ignore and resolve it manually
      *  - Called for each solid tile the physics tests, which can be several times a frame for the same tile, and for
-     *    positions it only tries, so keep it free of side effects or guard them to once a frame
+     *    positions it only tries, so keep side effects to the calls where isHit is true
+     *  - isHit is true when the tile is one the object overlaps where its move put it, the physics' first test, or
+     *    one a bullet's ray goes into; a box is asked about the tiles it overlaps until one returns true, so a box
+     *    against two tiles at once is asked about one of them; false for the places the physics only tries after
+     *    that, and for the game's own tests and raycasts
      *  - this.pos has already moved, so a check on where it came from needs the position saved in update; for a one
      *    way platform the layer's setOneWay does that, and this is not asked about a one way tile it passes through
      *  - For the point of impact, like sparks where a bullet hit, set isBullet: this.pos is then where it meets the
      *    tile, as the platformer's Bullet uses it
      *  @param {number}  tileData - the value of the tile at the position
      *  @param {Vector2} pos - the tile's bottom left corner in world space
+     *  @param {boolean} [isHit] - true when it overlaps the tile where it moved to, false for a place only tried
      *  @return {boolean} - true if the collision should be resolved by modifying it's position and velocity */
-    collideWithTile(tileData, pos) { return tileData > 0; }
+    collideWithTile(tileData, pos, isHit) { return tileData > 0; }
 
     /** Called by the engine to check if an object collision should be resolved. Return true for physics to resolve the collision or false to ignore and resolve it manually
      *  - Both objects of a touching pair are asked once a frame, whichever order they update in; an object that
@@ -5276,6 +5329,17 @@ class EngineObject
     /** Get the speed of this object
      *  @return {number} */
     getSpeed() { return this.velocity.length(); }
+
+    /** Get the velocity of a point on this object, its velocity and its spin about pos together, per frame like
+     *  velocity, so the tip of a spinning blade moves faster than its middle; its length is the point's speed
+     *  @param {Vector2} pos - the point in world space
+     *  @return {Vector2} */
+    getVelocityAtPoint(pos)
+    {
+        // angleVelocity is clockwise, so a point above pos moves right
+        const w = this.angleVelocity, x = pos.x - this.pos.x, y = pos.y - this.pos.y;
+        return vec2(this.velocity.x + w*y, this.velocity.y - w*x);
+    }
 
     /** Apply acceleration to this object (adjust velocity, not affected by mass)
      *  - Does nothing on a static object (mass 0), set its velocity instead
@@ -5317,6 +5381,7 @@ class EngineObject
         child.parent = this;
         child.localPos = localPos.copy();
         child.localAngle = localAngle;
+        debug && engineObjectChildPlacedAt.delete(child); // where it was placed by an earlier parent does not count
         child.updateTransforms();
         return child;
     }
@@ -10112,6 +10177,9 @@ function tileCollisionAssertWhole(layer)
 // the object the physics is moving and where it was before this frame's move, for one way tiles
 let tileCollisionFromObject, tileCollisionFromPos;
 
+// the object whose tiles are asked about where its move put it, for collideWithTile's isHit
+let tileCollisionHitObject;
+
 // a one way tile at a layer's cell lets a box at from pass, when the cell draws a tile set one way and the box was not
 // wholly on its solid side, the side it can be passed through toward; the way is turned and mirrored as the tile's
 // art is, mirror first, then its quarter turns clockwise; a point is a box of no size
@@ -10164,7 +10232,7 @@ function tileCollisionTester(callbackObject)
     ASSERT(!callbackObject || typeof callbackObject === 'function' || callbackObject instanceof EngineObject, 'callbackObject must be a function or EngineObject');
     return !callbackObject ? (tileData)=> tileData > 0 :
         typeof callbackObject === 'function' ? (tileData, pos)=> callbackObject(tileData, pos) :
-        (tileData, pos)=> callbackObject.collideWithTile(tileData, pos);
+        (tileData, pos)=> callbackObject.collideWithTile(tileData, pos, callbackObject === tileCollisionHitObject);
 }
 
 /** Get tile collision data for a given cell in the grid
@@ -11589,6 +11657,11 @@ class ParticleEmitter extends EngineObject
         /** @property {ParticleCallback|undefined} - Callback each time a particle updates, after it moves
          *  @type {ParticleCallback|undefined} */
         this.particleUpdateCallback = undefined;
+        /** @property {(function(ParticleEmitter): void)|undefined} - Called once with the emitter when it finishes:
+         *  done emitting and its last particle gone, or destroyed with none left; not when destroyed immediately,
+         *  as engineObjectsDestroy does, which takes its particles with no particleDestroyCallback either
+         *  @type {(function(ParticleEmitter): void)|undefined} */
+        this.finishCallback = undefined;
         /** @property {number} - Percentage of velocity to pass to particles (0-1) */
         this.velocityInheritance = 0;
         /** @property {number} - Particles owed to the emit rate, starts at one so the first comes out at once */
@@ -11667,7 +11740,10 @@ class ParticleEmitter extends EngineObject
             }
         }
         else if (this.particles.length === 0)
+        {
             this.destroy(true);
+            this.finishCallback?.(this); // after, so one that throws is not called again
+        }
             
         // a local space particle is placed relative to the emitter, but the tile collision is in the world
         ASSERT(!this.localSpace || !this.collideLevel, 'local space particles cannot collide with the level, turn one of them off');
@@ -11784,6 +11860,8 @@ class ParticleEmitter extends EngineObject
             this.destroyed = false;
             this.emitTime = -1;
         }
+        else if (!immediate)
+            this.finishCallback?.(this); // none left, it finishes now
     }
 }
 
@@ -14803,7 +14881,8 @@ let postProcess;
 class PostProcessPlugin
 {
     /** Create global post processing shader
-    *  @param {string} [shaderCode] - Shadertoy style mainImage code, a pass-through when left out
+    *  @param {string} [shaderCode] - Shadertoy style mainImage code, or an effect alone like postProcessVignette(),
+    *                                 which postProcessEffects joins; a pass-through when left out
     *  @param {boolean} [includeMainCanvas] - combine mainCanvas onto glCanvas
     *  @param {boolean} [feedbackTexture] - also pass the shader's own output from the previous frame as iChannel1,
     *                                       for trails and echoes; iChannel0 is still the frame just drawn
@@ -14819,7 +14898,7 @@ class PostProcessPlugin
         postProcess = this;
 
         /** @property {string} - The shadertoy style mainImage code it shades with, see setShaderCode */
-        this.shaderCode = shaderCode || postProcessEffects(); // no code passes the frame through
+        this.shaderCode = postProcessShaderCode(shaderCode);
 
         /** @property {boolean} - Is the pass on? Off, the frame shows as the engine drew it, the shader is kept,
          *  and the feedback texture holds the last frame drawn with it on */
@@ -14967,8 +15046,9 @@ class PostProcessPlugin
             }
             else
             {
-                // copy glCanvas to texture
-                glContext.texImage2D(glContext.TEXTURE_2D, 0, glContext.RGBA, glContext.RGBA, glContext.UNSIGNED_BYTE, glCanvas);
+                // copy the drawing buffer to the texture on the GPU, bottom row first as the flip above would have,
+                // and premultiplied as the context keeps it; a canvas source is a slow readback in Firefox
+                glContext.copyTexImage2D(glContext.TEXTURE_2D, 0, glContext.RGBA, 0, 0, glCanvas.width, glCanvas.height, 0);
             }
 
             // the previous frame's output, on the second texture unit
@@ -15010,7 +15090,7 @@ class PostProcessPlugin
                 // keep this frame's output for the next one, in the feedback texture still bound to the second
                 // unit, then hand the first texture unit back to the engine
                 glContext.activeTexture(glContext.TEXTURE1);
-                glContext.texImage2D(glContext.TEXTURE_2D, 0, glContext.RGBA, glContext.RGBA, glContext.UNSIGNED_BYTE, glCanvas);
+                glContext.copyTexImage2D(glContext.TEXTURE_2D, 0, glContext.RGBA, 0, 0, glCanvas.width, glCanvas.height, 0);
                 glContext.activeTexture(glContext.TEXTURE0);
             }
 
@@ -15033,12 +15113,11 @@ class PostProcessPlugin
     }
 
     /** Shade with new code from the next frame on, to switch effects while the game runs; the shader is made again
-     *  @param {string} [shaderCode] - Shadertoy style mainImage code, postProcessEffects builds it; none passes the
-     *  frame through */
+     *  @param {string} [shaderCode] - Shadertoy style mainImage code, postProcessEffects builds it, or an effect
+     *  alone; none passes the frame through */
     setShaderCode(shaderCode)
     {
-        ASSERT(!shaderCode || typeof shaderCode === 'string', 'shader code must be a string');
-        this.shaderCode = shaderCode || postProcessEffects();
+        this.shaderCode = postProcessShaderCode(shaderCode);
         if (!this.shader || headlessMode || !glContext) return;
 
         // what the new shader replaces, made again by the next render
@@ -15055,6 +15134,15 @@ class PostProcessPlugin
 // what the shader declares of the game's values, each name and its length, so a value that changes either makes the
 // shader again
 const postProcessValueKey = (values)=> Object.entries(values).map(([name, v])=> name + ':' + (isArray(v) ? v.length : 1)).join();
+
+// the code the pass shades with: none passes the frame through, and code with no mainImage of its own, an effect like
+// postProcessVignette() given alone, is a piece that postProcessEffects joins into one
+function postProcessShaderCode(shaderCode)
+{
+    ASSERT(!shaderCode || typeof shaderCode === 'string', 'shader code must be a string');
+    return !shaderCode ? postProcessEffects() :
+        shaderCode.includes('mainImage') ? shaderCode : postProcessEffects(shaderCode);
+}
 
 // the fragment shader of the post process pass around its mainImage snippet: the frame on iChannel0, the last output
 // on iChannel1 with a feedback texture, and the 3D depth on iChannel2 when render3D.depthTexture is on, read with
@@ -19115,6 +19203,30 @@ const box2dQueryObjects = {};
 const box2dGravity = {x:NaN, y:NaN}; // the gravity the world was last given
 function box2dQueryObject(key, type) { return box2dQueryObjects[key] ||= new box2d.instance[type](); }
 
+// how fast two bodies close along the contact normal as they start touching, the fastest of its points, with spin;
+// BeginContact comes before the solver changes the velocities, so this is the hit, and a sensor has no points, 0
+function box2dImpactSpeed(contact)
+{
+    const pointCount = contact.GetManifold().get_pointCount();
+    if (!pointCount)
+        return 0;
+    const manifold = box2dQueryObject('impactManifold', 'b2WorldManifold');
+    contact.GetWorldManifold(manifold);
+    const normal = manifold.get_normal(), nx = normal.get_x(), ny = normal.get_y();
+    const bodyA = contact.GetFixtureA().GetBody(), bodyB = contact.GetFixtureB().GetBody();
+    let speed = 0;
+    for (let i = 0; i < pointCount; ++i)
+    {
+        // the normal points from A to B, so A moving along it faster than B is closing
+        const point = manifold.get_points(i);
+        const vA = bodyA.GetLinearVelocityFromWorldPoint(point);
+        const ax = vA.get_x(), ay = vA.get_y();
+        const vB = bodyB.GetLinearVelocityFromWorldPoint(point);
+        speed = max(speed, (ax - vB.get_x())*nx + (ay - vB.get_y())*ny);
+    }
+    return speed;
+}
+
 // Box2D finds fixtures by boxes it pads and stretches ahead along the velocity, so a query checks the shape's own box
 function box2dFixtureOverlaps(fixture, aabb)
 {
@@ -19419,10 +19531,13 @@ class Box2dObject extends EngineObject
      *  and creating objects, fixtures or joints must wait until after the step
      *  - The fixtures say which shapes touched, the same objects addBox and the others returned, so a small sensor
      *    under a player's feet can tell standing on the ground from touching a wall
+     *  - impactSpeed is how hard they hit: how fast they were closing along the contact normal, spin included,
+     *    in world units per second, measured before the solver pushed them apart; 0 for a sensor
      *  @param {Box2dObject} otherObject
      *  @param {Object} [fixture] - This object's fixture that touched
-     *  @param {Object} [otherFixture] - The other object's fixture that touched */
-    beginContact(otherObject, fixture, otherFixture) {}
+     *  @param {Object} [otherFixture] - The other object's fixture that touched
+     *  @param {number} [impactSpeed] - How fast they were closing as they touched */
+    beginContact(otherObject, fixture, otherFixture, impactSpeed) {}
 
     /** Called when a contact ends, while the world steps or a body is destroyed: a destroy or a setter waits
      *  until the step is done, and creating objects, fixtures or joints must wait until after the step
@@ -19764,6 +19879,12 @@ class Box2dObject extends EngineObject
     /** Get the speed of this object
      *  @return {number} */
     getSpeed() { return this.getLinearVelocity().length(); }
+
+    /** Get the velocity of a point on this object, its linear velocity and its spin about its center of mass
+     *  together, in Box2D's units like getLinearVelocity
+     *  @param {Vector2} pos - the point in world space
+     *  @return {Vector2} */
+    getVelocityAtPoint(pos) { return box2d.vec2From(this.body.GetLinearVelocityFromWorldPoint(box2dTemp(pos))); }
 
     ///////////////////////////////////////////////////////////////////////////////
     // physics set functions
@@ -21198,8 +21319,9 @@ class Box2dPlugin
             const objectB  = fixtureB.GetBody().object;
             // raw user-created b2Bodies may have no .object — skip those
             if (!objectA || !objectB) return;
-            objectA.beginContact(objectB, fixtureA, fixtureB);
-            objectB.beginContact(objectA, fixtureB, fixtureA);
+            const impactSpeed = box2dImpactSpeed(contact);
+            objectA.beginContact(objectB, fixtureA, fixtureB, impactSpeed);
+            objectB.beginContact(objectA, fixtureB, fixtureA, impactSpeed);
         }
         listener.EndContact = function(contactPtr)
         {
@@ -25470,6 +25592,9 @@ let render3DShadowCut; // the cut last sent to the shadow shader, see render3DSe
 ///////////////////////////////////////////////////////////////////////////////
 // Private helpers
 
+// a fog fade range is off (both 0) or ends past where it starts
+const render3DFogFadeValid = (start, end)=> !end || start < end;
+
 // outward normal of a triangle or a quad given its corners in loop order,
 // from the diagonals so a collapsed corner still works
 function render3DFaceNormal(a, b, c, d=a)
@@ -25967,6 +26092,14 @@ class Render3DPlugin
         this.fogStart = 0;
         /** @property {number} - Distance from the camera where fog is total, 0 disables fog */
         this.fogEnd = 0;
+        /** @property {boolean} - Measure fog by depth along the view instead of distance from the camera, so fog is
+         *  even across the screen like a classic depth fog; the fade below is measured the same way */
+        this.fogDepth = false;
+        /** @property {number} - Where see through draws start to fade to transparent, measured like the fog */
+        this.fogFadeStart = 0;
+        /** @property {number} - Where see through draws are fully transparent, 0 turns the fade off; distant things
+         *  melt into a sky or backdrop drawn behind them instead of into the fog color */
+        this.fogFadeEnd = 0;
         /** @property {Vector3} - Added to the velocity3D of every object with a mass each frame, scaled by its
          *  gravityScale; sync2D objects use the 2D gravity */
         this.gravity = vec3();
@@ -27168,7 +27301,8 @@ const RENDER3D_SNIPPET_NAMES =
 // and a mainNormal in it bends the normal after the normal map, before all the lighting reads it
 // uniforms: lightDir (xyz the way the sunlight travels, w = emissive, 1 or more skips the lighting),
 //   lightColor (the sun's rgb, a = specular), ambientFog (rgb, a = fogEnd), fogColor (rgb, a = fogStart),
-//   cameraPos, tex, shadowMap, shadowParams (x = shadows on, y = bias, z = blur step in texture space,
+//   fogFade (x = fogFadeStart, y = fogFadeEnd, 0 skips the fade, z = 1 measures fog along the view),
+//   cameraPos, cameraDir (the view's forward), tex, shadowMap, shadowParams (x = shadows on, y = bias, z = blur step in texture space,
 //   w = how the draw finishes: 1 opaque and alpha tested, 0 blended, -1 additive),
 //   materialParams (x = normal map scale, 0 skips it, y = shininess, z = reflectivity), emissiveTint (rgb, a = the
 //   emissive map is on), skyTop, skyHorizon, skyBottom (what a reflection shows), normalTex, emissiveTex
@@ -27177,11 +27311,11 @@ function render3DFragmentSource(fragmentCode)
     const hasNormal = /\bmainNormal\s*\(/.test(fragmentCode || '');
     return '#version 300 es\n' +
         'precision highp float;' +
-        'uniform vec4 lightDir,lightColor,ambientFog,ambientGround,fogColor,shadowParams;' +
+        'uniform vec4 lightDir,lightColor,ambientFog,ambientGround,fogColor,shadowParams,fogFade;' +
         'uniform vec4 extraLights[' + RENDER3D_MAX_LIGHTS + '],extraLightColors[' + RENDER3D_MAX_LIGHTS + '];' +
         'uniform vec4 extraLightCones[' + RENDER3D_MAX_LIGHTS + '];' +
         'uniform int extraLightCount;' +
-        'uniform vec3 cameraPos;' +
+        'uniform vec3 cameraPos,cameraDir;' +
         'uniform vec4 materialParams,emissiveTint,skyTop,skyHorizon,skyBottom,gelAxes;' +
         'uniform sampler2D tex,normalTex,emissiveTex,gelTex;' +
         'uniform samplerCube envMap;' + // the environment, when envParams.x is 1, envParams.y its last mipmap, z the
@@ -27281,9 +27415,13 @@ function render3DFragmentSource(fragmentCode)
         '}}else c.rgb*=e;' + // fully emissive: its own color, or brighter, with no lighting to work out
         // the emissive map adds its light on top, lit or not
         'if(emissiveTint.a>0.)c.rgb+=texture(emissiveTex,T).rgb*emissiveTint.rgb;' +
-        'if(ambientFog.a>0.){' +
-        'float z=distance(cameraPos,P);' +
+        'if(ambientFog.a>0.||fogFade.y>0.){' +
+        'float z=fogFade.z>0.?dot(P-cameraPos,cameraDir):distance(cameraPos,P);' +
+        'if(ambientFog.a>0.)' +
         'c.rgb=mix(c.rgb,shadowParams.w<0.?vec3(0):fogColor.rgb,smoothstep(fogColor.a,ambientFog.a,z));' +
+        // see through draws fade out with distance after the fog color, so they melt into what is behind them;
+        // an opaque draw stays solid
+        'if(fogFade.y>0.&&shadowParams.w<=0.)c.a*=clamp((fogFade.y-z)/(fogFade.y-fogFade.x),0.,1.);' +
         '}' +
         // an opaque draw drops see through texels, as the shadow map does, at the end, after the normal map's
         // derivatives and the texture samples, which need the pixels around them, and stays opaque otherwise
@@ -27318,8 +27456,9 @@ function render3DUseProgram(program)
     gl.uniform1i(render3DUniform('gelTex'), 4);
     gl.uniform1i(render3DUniform('envMap'), 5);
     gl.uniform4fv(render3DUniform('gelAxes'), r.gelAxes);
-    const c = r.camera.pos;
+    const c = r.camera.pos, d = r.cameraForward;
     gl.uniform3f(render3DUniform('cameraPos'), c.x, c.y, c.z);
+    gl.uniform3f(render3DUniform('cameraDir'), d.x, d.y, d.z);
     gl.uniform1i(render3DUniform('extraLightCount'), r.lightCount);
     if (r.lightCount)
     {
@@ -28058,6 +28197,9 @@ function render3DSetDrawUniforms(matrix, tileInfo, tint, uvRect, state=render3D)
     gc ? render3DUniform4f('ambientGround', gc.r, gc.g, gc.b, 1) : render3DUniform4f('ambientGround', 0, 0, 0, 0);
 
     render3DUniform4f('fogColor', fc.r, fc.g, fc.b, r.fogEnd ? min(r.fogStart, r.fogEnd - 1e-3) : r.fogStart);
+    ASSERT(render3DFogFadeValid(r.fogFadeStart, r.fogFadeEnd), 'fogFadeStart must be less than fogFadeEnd',
+        r.fogFadeStart, r.fogFadeEnd);
+    render3DUniform4f('fogFade', r.fogFadeStart, r.fogFadeEnd, r.fogDepth ? 1 : 0, 0);
     // how the fragment shader finishes: 1 drops see through texels and keeps the draw opaque,
     // 0 blends them away instead, and -1 is additive, which has to fade into fog differently
     const blendMode = state.blend ? (state.additive ? -1 : 0) : 1;
@@ -32160,6 +32302,10 @@ class ParticleEmitter3D extends EngineObject3D
         /** @property {Particle3DCallback|undefined} - Called with each particle as it goes, its life over or destroyed
          *  @type {Particle3DCallback|undefined} */
         this.particleDestroyCallback = undefined;
+        /** @property {(function(ParticleEmitter3D): void)|undefined} - Called once with the emitter when it
+         *  finishes, as the 2D emitter's: its last particle gone, not when destroyed immediately
+         *  @type {(function(ParticleEmitter3D): void)|undefined} */
+        this.finishCallback = undefined;
         /** @property {Particle3D} - The particle the callbacks get, one object for every particle and call
          *  @type {Particle3D} */
         this.particleView = render3DParticleView(this);
@@ -32281,8 +32427,14 @@ class ParticleEmitter3D extends EngineObject3D
      *  @param {boolean} [immediate] */
     destroy(immediate)
     {
-        if (immediate || !this.particleCount || this.destroyed)
+        if (immediate || this.destroyed)
             return super.destroy(immediate);
+        if (!this.particleCount)
+        {
+            super.destroy(immediate);
+            this.finishCallback?.(this); // after, so one that throws is not called again
+            return;
+        }
         this.emitTime = -1; // stops emitting, and update destroys it once the particles are gone
         render3DDetach(this); // the particles are in world space, they no longer need the parent
     }
@@ -35284,8 +35436,15 @@ function particleEffectResolve(nameOrEffect, options)
             emitRect: options.emitRect ?? true};
     if (debug)
         for (const key in options)
-            ASSERT(PARTICLE_EFFECT_OPTIONS.includes(key) || particleEffectSettings.some((setting)=> setting.name === key),
-                'particleEffect: no option named ' + key);
+            if (!PARTICLE_EFFECT_OPTIONS.includes(key) && !particleEffectSettings.some((setting)=> setting.name === key))
+            {
+                // name the ones there are, each its own argument since ASSERT cuts each at 200 characters, and the one
+                // meant when only its case is off
+                const names = [...new Set([...PARTICLE_EFFECT_OPTIONS, ...particleEffectSettings.map((s)=> s.name)])];
+                const meant = names.find((name)=> name.toLowerCase() === key.toLowerCase());
+                ASSERT(false, 'particleEffect: no option named ' + key + (meant ? ', did you mean ' + meant + '?' : '') +
+                    '\nOptions:', ...names);
+            }
     // any setting in the options replaces the effect's own for this play, emitTime for a burst or a loop; one that is
     // not a value of its kind keeps the effect's own, where the sanitizing would put the library's default
     const settings = {...found.settings};
@@ -39591,6 +39750,7 @@ const editorHelpLines =
 // the hint line, for what is held and whether there is a selection
 function editorHint()
 {
+    if (editorRecord()?.pending) return EDITOR_PENDING_HINT;
     if (keyIsDown('Space')) return 'Drag to pan';
     if (editorGameTool()) return editorGameTool().hint || levelEditor.tool;
     if (editorObjectLayer)
@@ -39600,6 +39760,27 @@ function editorHint()
         return 'Selection: drag moves · F fill · Delete clear · Ctrl+C copy · Ctrl+X cut · click to clear';
     if (keyIsDown('ShiftLeft') || keyIsDown('ShiftRight')) return 'Shift: line from the last tile';
     return 'Left paint · Right pick / drag select · F fill · Space or middle drag pans · ? keys';
+}
+
+// edits waiting in the panel's box for Apply or Drop: an edit of their level is refused till then, and a press on
+// the level says why, the box flashing and a line at the mouse for a moment; both editors use these
+const EDITOR_PENDING_HINT = 'The level file changed: apply your edits or drop them';
+let editorPendingNudgeTime;
+function editorPendingNudge() { editorPendingNudgeTime = timeReal; }
+const editorPendingNudgeAge = ()=> editorPendingNudgeTime === undefined ? Infinity : timeReal - editorPendingNudgeTime;
+
+// the panel's box, flashing brighter after a refused press
+function editorPendingFlash(element)
+{
+    const age = editorPendingNudgeAge(), color = age < 1.5 && (age * 4 | 0) % 2 == 0 ? '#c60' : '#630';
+    element.style.background === color || (element.style.background = color);
+}
+
+// the line at the mouse after a refused press
+function editorPendingNote()
+{
+    editorPendingNudgeAge() < 2 && drawTextScreen('Apply or drop your autosaved edits in the panel first',
+        mousePosScreen.add(vec2(0, -30)), 18, hsl(.1, 1, .7), 4, BLACK);
 }
 
 // what the brush is, in words
@@ -39948,6 +40129,7 @@ function editorPanelUpdate()
     p.resize.title = canResize ? '' : 'Resizing needs levelEditor.onRestart, to make the level again';
     p.turns.style.display = editorObjectLayer ? 'none' : ''; // the tile brush's, not an object layer's
     p.pending.style.display = record?.pending ? '' : 'none';
+    record?.pending && editorPendingFlash(p.pending);
     p.pendingUnfit.style.display = record?.pendingUnfit ? '' : 'none';
     p.reset.style.display = record?.synthetic ? 'none' : ''; // a layer made in code has no file
 
@@ -40266,6 +40448,7 @@ function editorUpdate()
     editorApplyCamera();
 
     editorMouseOnPanel || (editorMouseScreen = mousePosScreen.copy());
+    mouseWasPressed(0) && !space && !editorMouseOnPanel && editorRecord()?.pending && editorPendingNudge();
     editorCall('onUpdate');
     if (editorToolUpdate(space)) return; // a tool of the game's own has the mouse
     if (editorObjectLayer)
@@ -40437,6 +40620,7 @@ function editorRender()
         editorGameHelp(editorPanelParts.gameHelp);
     }
     if (!editorIsOpen || headlessMode) return;
+    editorRecord()?.pending && editorPendingNote();
     const layer = editorLayer?.live.destroyed ? undefined : editorLayer;
     if (!layer && !editorObjectLayer) return;
 
@@ -43104,6 +43288,7 @@ function editor3DEditorUpdate(seconds)
         return editor3DDragCancel();
 
     const ray = render3D.screenToRay(mouse), idle = !cameraDrag && !editor3DMouseOnPanel && !editor3DDrag;
+    idle && mouseWasPressed(0) && editor3DRecords.get(editor3DLevel)?.pending && editorPendingNudge();
     editor3DHover = idle ? editor3DHandleAt(mouse) : undefined;
     editorCall('onUpdate');
     if (editor3DToolUpdate(ray, idle, shift, ctrl)) return; // a tool of the game's own has the mouse
@@ -43171,7 +43356,7 @@ const editor3DHelpLines =
 function editor3DHint()
 {
     if (editor3DRecords.get(editor3DLevel)?.pending)
-        return 'The level file changed: apply your edits or drop them';
+        return EDITOR_PENDING_HINT;
     if (editorGameTool()) return editorGameTool().hint || levelEditor.tool;
     if (editor3DDrag)
         return editor3DDrag.kind === 'box' ? 'Let go to select what is inside' :
@@ -43575,7 +43760,9 @@ function editor3DPanelUpdate()
     editorGamePanel(p.game);
     editorGameHelp(p.gameHelp);
     p.restart.style.display = editorHas('onRestart') ? '' : 'none';
-    p.pending.style.display = editor3DRecords.get(editor3DLevel)?.pending ? '' : 'none';
+    const pending = editor3DRecords.get(editor3DLevel)?.pending;
+    p.pending.style.display = pending ? '' : 'none';
+    pending && editorPendingFlash(p.pending);
     for (const tool in p.toolButtons)
         p.toolButtons[tool].style.outline = tool === editor3DTool ? lit : '';
     p.grid.checked = editor3DGrid;
@@ -44157,6 +44344,7 @@ function editor3DRender()
         drawTextScreen('Free camera · C or Esc to leave', vec2(mainCanvasSize.x / 2, mainCanvasSize.y - 30), 20, WHITE,
             4, BLACK);
     editor3DIsOpen && editor3DDrawLabels();
+    editor3DIsOpen && editor3DRecords.get(editor3DLevel)?.pending && editorPendingNote();
 }
 
 debug && engineAddPlugin(editor3DUpdate, editor3DRender);
