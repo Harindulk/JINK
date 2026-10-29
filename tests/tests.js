@@ -1058,13 +1058,13 @@ function jtRenderDrive()
             step(15);
         }
         Input.inject(-1);
+        step(30); // settle first: a catch here would skip the forced clear, so the wait below comes after it
         for (let i = 0; i < 400 && PlayScene.state !== 'play'; ++i)
         {
             PlayScene.state === 'gameover' && setScene(PlayScene);
             PlayScene.state === 'ready' && Input.inject(0);
             step(1);
         }
-        step(30);
         PlayScene.state === 'play' && PlayScene.stageClear();
         step(60 * 4);
         ended.push(PlayScene.state);
