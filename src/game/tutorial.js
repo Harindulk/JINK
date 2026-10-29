@@ -1,7 +1,7 @@
 /*
     Tutorial freeze-frame prompts (design 5.3, 5.4): the first fox, hawk and boar telegraph of a save
     - 0.25 s into the telegraph (0.3 s for the hawk) the game freezes (Juice.freeze, time scale 0)
-    - Everything but the danger lane, the hare and the attacker is dimmed; the two directions that leave the line
+    - Everything but the danger lane, the hare and the attacker is dimmed; the open directions that leave the line
       pulse beside the hare (keycaps, or swipe arrows on a touch device) under a big "JINK!"
     - It waits for a press that leaves the line, kept for the next tick as a buffered turn, then the game runs on;
       a press along the line is dropped; nothing else is needed, the same word and gesture teach all three
@@ -49,7 +49,7 @@ const Tutorial =
         sfxPlay('ready');
     },
 
-    // a press that leaves the line ends it; one along the line is dropped
+    // a press that leaves the line ends it; one along the line, or into a fence beside the hare, is dropped
     answer(scene)
     {
         const t = this.active, a = t.attack;
@@ -57,7 +57,7 @@ const Tutorial =
             return this.finish(scene, false);
         const press = Input.press;
         if (press < 0) return;
-        if (press % 2 === a.axis)
+        if (!this.ways(scene, a).includes(press))
         {
             Input.frozenPress = DIR_NONE;
             return;
@@ -77,6 +77,15 @@ const Tutorial =
             Save.write();
         }
         answered && sfxPlay('go');
+    },
+
+    /** The ways off the line the hare can take from its tile (a fence beside it rules one out); both if neither */
+    ways(scene, a)
+    {
+        const m = scene.hare.mover, t = m.tile();
+        const off = [0, 1, 2, 3].filter((d)=> d % 2 !== a.axis);
+        const open = off.filter((d)=> m.canEnter(t, d));
+        return open.length ? open : off;
     },
 
     /** Forget what was taught (Options) */
@@ -111,20 +120,20 @@ const Tutorial =
         context.fill('evenodd');
         context.restore();
 
-        // the two ways off the line, pulsing beside the hare, under JINK!
+        // the open ways off the line, pulsing beside the hare, under JINK!
         const pulse = (timeReal * 3 | 0) % 2, r = 20 + pulse;
         const glyph = ['^', '>', 'V', '<'];
-        for (const d of [0, 1, 2, 3])
+        for (const d of this.ways(scene, a))
         {
-            if (d % 2 === a.axis) continue;
             const x = round(h.x + DIR_X[d] * r), y = round(h.y - DIR_Y[d] * r);
             hudRect(x - 7, y - 7, 14, 14, PAL.k);
             hudRect(x - 6, y - 6, 12, 12, pulse ? PAL.u : PAL.c);
             hudText(glyph[d], x + 1, y - 3, {color: PALC.k, shadow: false});
         }
         const top = h.y - 52 >= 38 ? h.y - 52 : min(h.y + 30, 226); // above the hare, or under it near the top
-        hudText('JINK!', h.x, top, {scale: 3, color: PALC.u});
-        hudText(isTouchDevice ? 'SWIPE OFF THE RED LINE' : 'TURN OFF THE RED LINE', h.x, top + 26,
-            {color: PALC.c});
+        const hint = isTouchDevice ? 'SWIPE OFF THE RED LINE' : 'TURN OFF THE RED LINE';
+        const half = pixelFontWidth(hint) / 2 + 6, x = clamp(h.x, half, 480 - half); // on screen at the edges
+        hudText('JINK!', x, top, {scale: 3, color: PALC.u});
+        hudText(hint, x, top + 26, {color: PALC.c});
     },
 };

@@ -1294,7 +1294,7 @@ jtTest('E16. save rules: stage 1 open on a new save, a clear opens the next and 
 });
 
 jtTest('E17. tutorial: the first fox telegraph freezes 0.25 s in, a press along the line is ignored, one off it ' +
-    'resumes and is the jink; it never shows again on that save', ()=>
+    'resumes and is the jink; it never shows again on that save; a way into the fence is not offered', ()=>
 {
     Save.load();
     Tutorial.enabledInHeadless = true;
@@ -1325,6 +1325,21 @@ jtTest('E17. tutorial: the first fox telegraph freezes 0.25 s in, a press along 
         jtStepUntil(()=> Director.attacks.length > 0, 30);
         jtWait(.4);
         jtCheck(!Tutorial.active, 'the next fox telegraph runs on, no prompt');
+        Input.inject(-1);
+
+        // on the top row the fence rules out up: that press is dropped, down is the jink
+        Save.data.tutorial.fox = false;
+        jtDuel(0, [12, 13, 1], [6, 13, 1]);
+        jtStepUntil(()=> !!Tutorial.active, 60);
+        const top = Director.attacks[0];
+        jtCheck(!!Tutorial.active && Tutorial.ways(PlayScene, top).join() === '2', 'top row: only down is offered');
+        Input.inject(0);
+        engineStep(2);
+        jtCheck(Tutorial.active, 'a press into the fence is ignored');
+        Input.inject(2, true);
+        engineStep(2);
+        jtStepUntil(()=> top.jinked || top.phase !== 'telegraph', 60);
+        jtCheck(!Tutorial.active && top.jinked, 'down ends it and the hare jinks');
     }
     finally
     {
