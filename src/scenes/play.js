@@ -213,9 +213,6 @@ const PlayScene =
         // hold R (Y) to restart while playing (design 4), a ring fills over restartHold s
         if (['ready', 'play', 'caught'].includes(this.state) && Input.restartHeld >= TUNE.restartHold)
             return this.restart();
-        // the HUD's pause button, for touch and the mouse (design 7.5)
-        if (Input.tap && this.canPause() && hudPauseButtonHit(Input.tapPos))
-            return this.pause();
         // THUMP (design 3.11): the keys, a right click, or the touch button
         if (this.state === 'play' && (Input.thump || Input.tap && this.thumpButtonHit(Input.tapPos)))
             Thump.tryUse();
@@ -288,7 +285,9 @@ const PlayScene =
                 return this.resume();
             return this.overlay && this.overlay.update();
         }
-        if (Input.pause && this.canPause())
+        // P, Esc, Start, or the HUD's pause button for touch and the mouse (design 7.5); here, not in update, so it
+        // works while frozen too (the tutorial prompt, hit-stop)
+        if (this.canPause() && (Input.pause || Input.tap && hudPauseButtonHit(Input.tapPos)))
             return this.pause();
         Tutorial.update(this);
         this.updateLine();

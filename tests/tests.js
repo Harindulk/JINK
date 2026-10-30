@@ -1310,6 +1310,15 @@ jtTest('E17. tutorial: the first fox telegraph freezes 0.25 s in, a press along 
         const frozenAt = time;
         engineStep(20);
         jtCheck(time === frozenAt && Tutorial.active, 'it waits, the clock stopped');
+        // the HUD pause button (mouse, touch) works in the freeze too, and resuming goes back to the prompt
+        const shown = hudPauseButtonShown;
+        hudPauseButtonShown = ()=> true;
+        try { Input.injectAction('tap', vec2(308, 10)); engineStep(1); }
+        finally { hudPauseButtonShown = shown; }
+        jtCheck(s.isPaused, 'the HUD pause button pauses in the freeze');
+        Input.injectAction('pause');
+        engineStep(2);
+        jtCheck(!s.isPaused && Tutorial.active && timeScale === 0, 'resuming goes back to the prompt');
         Input.inject(3);
         engineStep(2);
         jtCheck(Tutorial.active && timeScale === 0, 'a press along the line is ignored');
