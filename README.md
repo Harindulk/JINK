@@ -23,6 +23,6 @@ Writes `dist/` and `jink-itch.zip` with `index.html` at the root, ready for itch
 
 ## Made with
 
-- [LittleJS](https://github.com/KilledByAPixel/LittleJS) 1.27.0 by Frank Force (MIT), in `vendor/littlejs/`
+- [LittleJS](https://github.com/KilledByAPixel/LittleJS) 1.27.2 by Frank Force (MIT), in `vendor/littlejs/`
 - CC0 art, music, sound and font by Kenney, Clint Bellanger, Juhani Junkala and Daniel Linssen; see
   [CREDITS.md](CREDITS.md)
