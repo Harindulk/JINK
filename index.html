@@ -4,9 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>JINK!</title>
-<style>body { background: #4f3448; }</style>
+<style>
+body { background: #4f3448; }
+/* a phone held upright shrinks the 16:9 game to a strip (iPhone can't lock landscape), so ask for a turn above it */
+#rotate { display: none; }
+@media (orientation: portrait) and (pointer: coarse) {
+    #rotate { display: block; position: fixed; left: 0; right: 0; bottom: calc(50% + 28.125vw + 24px); z-index: 1;
+        pointer-events: none; text-align: center; color: #fdd6b4; font: 32px m5x7, monospace; }
+}
+</style>
 </head>
 <body style="background:#4f3448">
+<div id="rotate">TURN YOUR PHONE SIDEWAYS</div>
 <script src="vendor/littlejs/littlejs.js"></script>
 <script src="src/lib/pixelart.js"></script>
 <script src="src/config.js"></script>
