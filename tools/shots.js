@@ -1,5 +1,6 @@
 /*
-    Dev only: screenshots and the cover for the itch page, saved by tools/serve.py into docs/itch/
+    Dev only: screenshots and the cover for the itch page, saved by tools/serve.py into docs/itch/;
+    the number prefix is the order the screenshots go on the itch page (the jink first)
     Load on the game page from the console:
         window.JINK_TEST = true; await import('/tools/shots.js?' + Date.now()); await shotsAll();
 */
@@ -51,37 +52,37 @@ export async function shotsAll()
     setEngineManualStep(true);
     const out = [];
 
-    // 1. the title with its live demo
+    // the title with its live demo
     setScene(TitleScene);
     step(60 * 9);
-    out.push(await save(frameCanvas(), 'title'));
+    out.push(await save(frameCanvas(), '6-title'));
 
-    // 2. a jink: the fox lunges along the row, the hare turns off it, JINK! ZIG!
+    // a jink: the fox lunges along the row, the hare turns off it, JINK! ZIG!
     let {s, h, p} = duel(0, [13, 7, 1], [6, 7, 1]);
     for (let i = 0; i < 40 && !Director.attacks.length; ++i) step(1);
     step(20);
     Input.inject(0, true); step(14); Input.inject(-1);
-    out.push(await save(frameCanvas(), 'jink'));
+    out.push(await save(frameCanvas(), '1-jink'));
 
-    // 3. the boar's thick line in the autumn wood
+    // the boar's thick line in the autumn wood
     ({s, h, p} = duel(3, [15, 13, 3], [3, 13, 1], 1)); // stage 4's predators: Rusty, then the boar
     for (let i = 0; i < 40 && !Director.attacks.length; ++i) step(1);
     step(30);
-    out.push(await save(frameCanvas(), 'boar'));
+    out.push(await save(frameCanvas(), '3-boar'));
 
-    // 4. the moonlit meadow
+    // the moonlit meadow
     PlayScene.stageIndex = 5;
     setScene(PlayScene);
     step(60); Input.inject(3, true); step(90); Input.inject(-1); step(20);
-    out.push(await save(frameCanvas(), 'night'));
+    out.push(await save(frameCanvas(), '2-night'));
 
-    // 5. the stage select
+    // the stage select
     StageSelectScene.focus = 3;
     setScene(StageSelectScene);
     step(40);
-    out.push(await save(frameCanvas(), 'stages'));
+    out.push(await save(frameCanvas(), '5-stages'));
 
-    // 6. the results with the gold route
+    // the results with the gold route
     ({s, h, p} = duel(1, [5, 3, 1], [25, 12, 3]));
     for (const d of [1, 0, 1, 2, 1, 0, 3, 0, 1, 2])
     {
@@ -90,7 +91,7 @@ export async function shotsAll()
     Input.inject(-1);
     s.stageClear();
     step(60 * 6);
-    out.push(await save(frameCanvas(), 'results'));
+    out.push(await save(frameCanvas(), '4-results'));
 
     // the cover, 630x500: the logo over a jink moment
     ({s, h, p} = duel(0, [13, 7, 1], [6, 7, 1]));
