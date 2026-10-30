@@ -115,6 +115,24 @@ export async function shotsAll()
     pixelFontDraw(x, 'A ZIGZAG HARE ARCADE', 315 - pixelFontWidth('A ZIGZAG HARE ARCADE', 3) / 2, 120, 3, PALC.u);
     out.push(await save(cover, 'cover'));
 
+    // the Wavedash cover, 1152x648: 16:9 and the title as its only text (their rule), so the fox's line before the jink
+    ({s, h, p} = duel(0, [13, 7, 1], [6, 7, 1]));
+    for (let i = 0; i < 40 && !Director.attacks.length; ++i) step(1);
+    step(20);
+    const field = frameCanvas(1);
+    const wd = document.createElement('canvas');
+    wd.width = 1152, wd.height = 648;
+    const w = wd.getContext('2d');
+    w.imageSmoothingEnabled = false;
+    // 384 x 216 of the field below the HUD bar, at 3x
+    w.drawImage(field, 48, 36, 384, 216, 0, 0, 1152, 648);
+    ['J', 'I', 'N', 'K', '!'].forEach((ch, i)=>
+    {
+        const f = t.frame(sprFrame('logo', ch));
+        w.drawImage(sheet, f.pos.x, f.pos.y, 16, 16, 174 + i * 165, 24, 144, 144);
+    });
+    out.push(await save(wd, 'wavedash-cover'));
+
     setScene(TitleScene);
     setEngineManualStep(false);
     return out;
