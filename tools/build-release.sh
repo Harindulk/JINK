@@ -21,6 +21,7 @@ cp assets/jingles/jingles_NES12.ogg assets/jingles/jingles_NES13.ogg dist/assets
 cp assets/sfx/*.wav dist/assets/sfx/
 cp assets/font/m5x7.ttf dist/assets/font/
 cp CREDITS.md dist/
+cp -R assets/licenses dist/assets/licenses   # CREDITS.md points here
 
 # every asset path named in the code must exist in dist
 missing=0
