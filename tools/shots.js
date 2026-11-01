@@ -51,6 +51,9 @@ export async function shotsAll()
 {
     setEngineManualStep(true);
     const out = [];
+    // the shots show play, not the first-telegraph tutorial freezes: mark them seen for this run, restored at the end
+    const keepTutorial = {...Save.data.tutorial};
+    Object.keys(Save.data.tutorial).forEach((k)=> Save.data.tutorial[k] = true);
 
     // the title with its live demo
     setScene(TitleScene);
@@ -76,22 +79,30 @@ export async function shotsAll()
     step(60); Input.inject(3, true); step(90); Input.inject(-1); step(20);
     out.push(await save(frameCanvas(), '2-night'));
 
-    // the stage select
+    // real progress for the results and the stage select: a fresh save, then the test bot (tests/bot.js) plays
+    // stages 1-3 for real (JINK_TEST keeps it out of localStorage); the best stage 2 clear is the results shot
+    await new Promise((ok)=> { const e = document.createElement('script'); e.src = '/tests/bot.js?' + Date.now();
+        e.onload = ok; document.body.append(e); });
+    const keep = {stages: JSON.stringify(Save.data.stages), unlockAll: Save.data.unlockAll};
+    Save.data.unlockAll = false;
+    Save.data.stages.forEach((st)=> Object.assign(st, {best: 0, carrots: 0, cleared: false, fails: 0, played: false}));
+    testSmart.play(0);
+    let best;
+    for (let tries = 0; tries < 6 && !(best && best.jinks >= 2 && best.banked.startsWith('4/')); ++tries)
+    {
+        const r = testSmart.play(1);
+        if (r.state !== 'results') continue;
+        best = r;
+        step(60 * 6);
+        out.push(await save(frameCanvas(), '4-results') + ' ' + JSON.stringify(r));
+    }
+    testSmart.play(2);
     StageSelectScene.focus = 3;
     setScene(StageSelectScene);
     step(40);
     out.push(await save(frameCanvas(), '5-stages'));
-
-    // the results with the gold route
-    ({s, h, p} = duel(1, [5, 3, 1], [25, 12, 3]));
-    for (const d of [1, 0, 1, 2, 1, 0, 3, 0, 1, 2])
-    {
-        Input.inject(d, true); step(22);
-    }
-    Input.inject(-1);
-    s.stageClear();
-    step(60 * 6);
-    out.push(await save(frameCanvas(), '4-results'));
+    Save.data.unlockAll = keep.unlockAll;
+    JSON.parse(keep.stages).forEach((st, i)=> Object.assign(Save.data.stages[i], st));
 
     // the cover, 630x500: the logo over a jink moment
     ({s, h, p} = duel(0, [13, 7, 1], [6, 7, 1]));
@@ -135,6 +146,7 @@ export async function shotsAll()
 
     setScene(TitleScene);
     setEngineManualStep(false);
+    Object.assign(Save.data.tutorial, keepTutorial);
     return out;
 }
 

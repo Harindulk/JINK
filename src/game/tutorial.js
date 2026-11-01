@@ -123,14 +123,17 @@ const Tutorial =
         // the open ways off the line, pulsing beside the hare, under JINK!
         const pulse = (timeReal * 3 | 0) % 2, r = 20 + pulse;
         const glyph = ['^', '>', 'V', '<'];
-        for (const d of this.ways(scene, a))
+        const ways = this.ways(scene, a);
+        for (const d of ways)
         {
-            const x = round(h.x + DIR_X[d] * r), y = round(h.y - DIR_Y[d] * r);
+            const x = round(h.x + DIR_X[d] * r), y = clamp(round(h.y - DIR_Y[d] * r), 8, 262); // inside the frame
             hudRect(x - 7, y - 7, 14, 14, PAL.k);
             hudRect(x - 6, y - 6, 12, 12, pulse ? PAL.u : PAL.c);
             hudText(glyph[d], x + 1, y - 3, {color: PALC.k, shadow: false});
         }
-        const top = h.y - 52 >= 38 ? h.y - 52 : min(h.y + 30, 226); // above the hare, or under it near the top
+        // above the hare (higher when the ^ key shows, so the hint never sits on it), or under it near the top
+        const above = h.y - (ways.includes(0) ? 66 : 52);
+        const top = above >= 38 ? above : min(h.y + 30, 226);
         const hint = isTouchDevice ? 'SWIPE OFF THE RED LINE' : 'TURN OFF THE RED LINE';
         const half = pixelFontWidth(hint) / 2 + 6, x = clamp(h.x, half, 480 - half); // on screen at the edges
         hudText('JINK!', x, top, {scale: 3, color: PALC.u});

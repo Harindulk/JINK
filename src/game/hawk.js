@@ -84,7 +84,7 @@ class HawkAttack extends Attack
         const at = vec2(round(p.x * 16) / 16, round(p.y * 16) / 16);
         drawEllipse(at, vec2(1.5 + .2 * pulse, .9 + .12 * pulse), CLEAR_WHITE, 0, 2 / 16,
             PALC.r.withAlpha(.7 + .3 * pulse));
-        this.committed || fxDangerLine(this.lineStart(), this.lineEnd(), 2);
+        this.committed || fxDangerLine(this.lineStart(), this.lineEnd());
     }
 }
 

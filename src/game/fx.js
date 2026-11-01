@@ -77,7 +77,7 @@ class DangerOverlay extends EngineObject
     {
         // an attack may draw its own tell (the hawk's ring and lane line)
         for (const a of Director.attacks)
-            a.render ? a.render() : fxDangerLine(a.lineStart(), a.lineEnd(), a.thick ? 3 : 2);
+            a.render ? a.render() : fxDangerLine(a.lineStart(), a.lineEnd(), a.thick ? 4 : 3);
     }
 }
 
@@ -85,7 +85,7 @@ class DangerOverlay extends EngineObject
  *  @param {Vector2} a
  *  @param {Vector2} b
  *  @param {number} [widthPx] */
-function fxDangerLine(a, b, widthPx=2)
+function fxDangerLine(a, b, widthPx=3)
 {
     // whole pixels: the start snapped (it moves with a dash), the march stepping a pixel at a time
     a = vec2(round(a.x * 16) / 16, round(a.y * 16) / 16);
@@ -108,6 +108,8 @@ function fxDangerLine(a, b, widthPx=2)
     {
         const s0 = max(s, 0), s1 = min(s + on, length);
         if (s1 <= s0) continue;
+        // a 1 px ink edge along each dash (not its ends, so the gaps stay open): it reads over the pale trail
+        drawLine(a.add(dir.scale(s0)), a.add(dir.scale(s1)), w + 2 / 16, PALC.k);
         drawLine(a.add(dir.scale(s0)), a.add(dir.scale(s1)), w, color);
     }
 }

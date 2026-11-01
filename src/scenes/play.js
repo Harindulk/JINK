@@ -168,6 +168,7 @@ const PlayScene =
     {
         this.state = state;
         this.stateTime = 0;
+        this.resultsCue = 0;
         if (state === 'intro' && !this.isDemo)
             musicPlay(musicForStage(this.stage));
         if (state === 'clear' && !this.isDemo)
@@ -241,6 +242,7 @@ const PlayScene =
         }
         if (this.state === 'clear' && this.stateTime >= TUNE.clearTime)
             this.setState('results');
+        this.state === 'results' && this.resultsSounds();
         if (this.state === 'results' && this.stateTime > .6 && Input.back)
         {
             sfxPlay('menuBack');
@@ -511,7 +513,9 @@ const PlayScene =
         Juice.shake(.2);
         particleEffect('confetti', hare.pos.add(vec2(0, .6)));
         fxCallout('MEADOW CLEAR!', hare.pos.add(vec2(0, 1.3)), {color: PALC.u, life: 1.8});
-        [0, 4, 7, 12, 16].forEach((semi, i)=> sfxLater('jinkZig', .1 * i, {semi}));
+        // the clear arpeggio in the stage song's key and mode, like the jink notes
+        const [key, mode] = SFX_KEYS[this.stage.song] || SFX_KEYS.spring, third = mode === 'minor' ? 3 : 4;
+        [0, third, 7, 12, 12 + third].forEach((semi, i)=> sfxLater('jinkZig', .1 * i, {semi: semi + key}));
         sfxLater('perfect', .55);
     },
 
@@ -760,7 +764,7 @@ const PlayScene =
             {
                 for (let k = 0; k < 3; ++k)
                     totalAge > .4 + .15 * k && hudSprite('carrot', k < r.carrots ? 'full' : 'empty', x0 + ox + 62 + k * 17, 190);
-                r.newBest && (timeReal * 3 | 0) % 2 && hudText('NEW BEST!', x1 + ox, 208, {align: 'right', color: PALC.l});
+                r.newBest && (timeReal * 3 | 0) % 2 && hudText('NEW BEST!', x1 + ox, 210, {align: 'right', color: PALC.l});
             }
         }
         // the two buttons, for the keys and for a click or a tap; the one a key or a tap anywhere picks pulses
@@ -772,6 +776,21 @@ const PlayScene =
                 hudRect(b.x + ox + 1, b.y + 1, b.w - 2, b.h - 2, lit ? PAL.u : PAL.P);
                 hudText(b.label, b.x + ox + b.w / 2, b.y + 5, {color: lit ? PALC.k : PALC.c, shadow: !lit});
             }
+    },
+
+    /** The results' sounds in step with renderResults: a tick per score line, a pop on the total, a note per carrot */
+    resultsSounds()
+    {
+        const lines = this.results || [], r = this.saveResult, at = (i)=> .5 + .3 * i; // renderResults' timing
+        const cues = lines.map((l, i)=> [at(i), 'menuMove', i * 2]);
+        cues.push([at(lines.length), 'bankPop', 0]);
+        for (let k = 0; r && k < r.carrots; ++k)
+            cues.push([at(lines.length) + .4 + .15 * k, 'jinkZig', sfxScaleSemi(1 + k * 2, this.stage)]);
+        while (this.resultsCue < cues.length && this.stateTime >= cues[this.resultsCue][0])
+        {
+            const [, name, semi] = cues[this.resultsCue++];
+            sfxPlay(name, {semi});
+        }
     },
 
     /** The results' buttons in screen pixels: RETRY, then NEXT (the default for a key or a tap elsewhere) */
