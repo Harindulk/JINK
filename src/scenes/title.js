@@ -125,6 +125,7 @@ const TitleScene =
             hudSprite('carrot', 'full', 252, 216, 1);
             hudText(Save.totalCarrots() + '/' + STAGES.length * 3, 270, 222, {align: 'left', color: PALC.c});
         }
+        hudRect(0, 234, 480, 33, PALC.k.withAlpha(.7).toString()); // a backing over the demo's bottom fence
         hudText(isTouchDevice ? 'SWIPE TO TURN - TAP TO PICK' : 'ARROWS/WASD/PAD - M MUTE - P PAUSE', 240, 238,
             {color: PALC.i});
         hudText('LITTLEJS JAM 3 - ART KENNEY & CLINT BELLANGER - MUSIC JUHANI JUNKALA', 240, 254, {color: PALC.t});

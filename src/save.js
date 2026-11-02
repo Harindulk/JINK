@@ -59,6 +59,7 @@ const Save =
         setTouchGamepadEnable(!!o.touchPad && isTouchDevice);
         setTouchGamepadAnalog(false);
         setTouchGamepadButtonCount(1);
+        setTouchGamepadPassthrough(true); // taps off the pad still reach menus, the pause button and the results
     },
 
     /** Is stage i open to play? */

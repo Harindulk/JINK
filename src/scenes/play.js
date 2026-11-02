@@ -227,8 +227,9 @@ const PlayScene =
         }
         if (this.state === 'caught')
             this.updateCaught();
-        const retry = Input.restartHeld > 0 || Input.confirm || Input.tap;
-        if (this.state === 'gameover' && this.stateTime > .5 && Input.back)
+        const stagesTap = Input.tap && hudPauseButtonShown() && this.gameoverStagesHit(Input.tapPos);
+        const retry = Input.restartHeld > 0 || Input.confirm || Input.tap && !stagesTap;
+        if (this.state === 'gameover' && this.stateTime > .5 && (Input.back || stagesTap))
         {
             sfxPlay('menuBack');
             setScene(StageSelectScene);
@@ -310,7 +311,7 @@ const PlayScene =
     },
 
     /** The touch THUMP button (design 7.5): a 36 px circle at the bottom right, shown on touch devices */
-    thumpButtonHit(p) { return isTouchDevice && Thump.enabled() && p.distance(vec2(450, 240)) < 20; },
+    thumpButtonHit(p) { return isTouchDevice && !hudTouchPadOn() && Thump.enabled() && p.distance(vec2(450, 240)) < 20; },
 
     // ---------------------------------------------------------------------------------------------------------
     // leverets (design 3.9)
@@ -603,8 +604,12 @@ const PlayScene =
         if (this.state === 'intro')
             p = smoothStep(this.stateTime / TUNE.introTime);
         const burrow = this.field.center(this.field.burrow.tx, this.field.burrow.ty);
-        setCameraScale(lerp(TUNE.cameraScale * TUNE.introZoom, TUNE.cameraScale, p));
-        Juice.cameraBase = p >= 1 ? home : burrow.lerp(home, p);
+        const scale = lerp(TUNE.cameraScale * TUNE.introZoom, TUNE.cameraScale, p);
+        setCameraScale(scale);
+        const room = mainCanvasSize.scale(.5 / TUNE.cameraScale - .5 / scale); // how far the zoomed view can slide
+        const at = burrow.lerp(home, p);
+        Juice.cameraBase = p >= 1 ? home :
+            vec2(clamp(at.x, home.x - room.x, home.x + room.x), clamp(at.y, home.y - room.y, home.y + room.y));
         setCameraPos(Juice.cameraBase);
     },
 
@@ -643,7 +648,7 @@ const PlayScene =
     renderPost()
     {
         Juice.renderPost();
-        this.state === 'results' || hudDraw(this); // the HUD steps aside for the results
+        this.state === 'results' ? hudBand() : hudDraw(this); // the HUD steps aside for the results, its band stays
         this.renderChevrons();
 
         // stage banner, slides in during the intro and out after it
@@ -653,8 +658,10 @@ const PlayScene =
         {
             const slide = min(t / .25, 1, (show - t) / .25);
             const x = lerp(-200, 240, smoothStep(slide));
-            hudRect(0, 112, 480, 28, PALC.p.withAlpha(.85 * slide).toString());
-            hudText((this.endless ? '' : (this.stageIndex + 1) + ' - ') + this.stage.name, x, 118, {scale: 2, color: PALC.c});
+            // the middle band, unless the hare and its keycaps sit there; then above or below them
+            const hy = worldToScreen(this.hare.pos).y, by = abs(hy - 126) < 48 ? (hy > 126 ? 52 : 200) : 112;
+            hudRect(0, by, 480, 28, PALC.p.withAlpha(.85 * slide).toString());
+            hudText((this.endless ? '' : (this.stageIndex + 1) + ' - ') + this.stage.name, x, by + 6, {scale: 2, color: PALC.c});
         }
 
         // four pulsing direction keycaps around the sitting hare (design 5.3)
@@ -666,9 +673,10 @@ const PlayScene =
             const caps = [[0, -r, '^'], [r, 0, '>'], [0, r, 'V'], [-r, 0, '<']];
             for (const [dx, dy, glyph] of caps)
             {
-                hudRect(round(c.x + dx - 6), round(c.y + dy - 6), 12, 12, PAL.k);
-                hudRect(round(c.x + dx - 5), round(c.y + dy - 5), 10, 10, PAL.c);
-                hudText(glyph, round(c.x + dx), round(c.y + dy - 4), {color: PALC.k, shadow: false});
+                const x = clamp(round(c.x + dx), 8, 472), y = clamp(round(c.y + dy), 40, 260); // on screen at the fence
+                hudRect(x - 6, y - 6, 12, 12, PAL.k);
+                hudRect(x - 5, y - 5, 10, 10, PAL.c);
+                hudText(glyph, x, y - 4, {color: PALC.k, shadow: false});
             }
         }
 
@@ -680,16 +688,23 @@ const PlayScene =
         {
             const a = min(1, this.stateTime / .3);
             hudRect(0, 0, 480, 270, PALC.p.withAlpha(.55 * a).toString());
-            hudRect(120, 80, 240, 110, PALC.p.withAlpha(.95 * a).toString());
+            const buttons = hudPauseButtonShown();
+            hudRect(120, 80, 240, buttons ? 126 : 110, PALC.p.withAlpha(.95 * a).toString());
             hudText('CAUGHT!', 240, 92, {scale: 3, color: PALC.r, alpha: a});
             hudText('SCORE ' + String(Score.total).padStart(6, '0'), 240, 130, {scale: 2, color: PALC.u, alpha: a});
             if (this.endless)
                 hudText((this.endlessNewBest ? 'NEW BEST! ' : 'BEST ') + String(Save.data.endlessBest).padStart(6, '0') +
                     '  -  ' + this.endlessHome + ' HOME', 240, 150, {color: this.endlessNewBest ? PALC.l : PALC.c, alpha: a});
-            const prompt = isTouchDevice ? 'TAP TO RETRY' : 'R RETRY - ESC STAGES';
+            const prompt = isTouchDevice ? 'TAP TO RETRY' : usingMouseInput() ? 'CLICK OR R TO RETRY' : 'R RETRY - ESC STAGES';
             (timeReal * 2 | 0) % 2 || hudText(prompt, 240, 166, {color: PALC.c, alpha: a});
             this.mercy && hudText('STAGE ' + (this.stageIndex + 2) + ' IS OPEN - OR TRY ASSIST', 240, 178,
                 {color: PALC.l, alpha: a});
+            if (buttons)
+            {
+                hudRect(200, 188, 80, 14, PAL.k);
+                hudRect(201, 189, 78, 12, PAL.P);
+                hudText('< STAGES', 240, 192, {color: PALC.c, alpha: a});
+            }
         }
 
         Tutorial.render(this);
@@ -755,15 +770,15 @@ const PlayScene =
         const totalAge = t - lineAt(lines.length);
         if (totalAge >= 0)
         {
-            hudRect(x0 + ox, 186, x1 - x0, 1, PAL.P);
+            hudRect(x0 + ox, 183, x1 - x0, 1, PAL.P);
             const shown = round(Score.total * min(1, totalAge / .4));
-            hudText('TOTAL', x0 + ox, 194, {align: 'left', scale: 2, color: PALC.c});
-            hudText(String(shown).padStart(6, '0'), x1 + ox, 194, {align: 'right', scale: 2, color: PALC.u});
+            hudText('TOTAL', x0 + ox, 191, {align: 'left', scale: 2, color: PALC.c});
+            hudText(String(shown).padStart(6, '0'), x1 + ox, 191, {align: 'right', scale: 2, color: PALC.u});
             const r = this.saveResult;
             if (r && totalAge > .4)
             {
                 for (let k = 0; k < 3; ++k)
-                    totalAge > .4 + .15 * k && hudSprite('carrot', k < r.carrots ? 'full' : 'empty', x0 + ox + 62 + k * 17, 190);
+                    totalAge > .4 + .15 * k && hudSprite('carrot', k < r.carrots ? 'full' : 'empty', x0 + ox + 62 + k * 17, 187);
                 r.newBest && (timeReal * 3 | 0) % 2 && hudText('NEW BEST!', x1 + ox, 210, {align: 'right', color: PALC.l});
             }
         }
@@ -777,6 +792,8 @@ const PlayScene =
                 hudText(b.label, b.x + ox + b.w / 2, b.y + 5, {color: lit ? PALC.k : PALC.c, shadow: !lit});
             }
     },
+
+    gameoverStagesHit(p) { return p.x >= 200 && p.x < 280 && p.y >= 188 && p.y < 202; },
 
     /** The results' sounds in step with renderResults: a tick per score line, a pop on the total, a note per carrot */
     resultsSounds()

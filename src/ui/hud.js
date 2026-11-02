@@ -80,15 +80,15 @@ function hudDraw(scene)
     const pop = (timeReal - scene.lifeLostTime) / .5;
     if (pop >= 0 && pop < 1)
         hudSprite('icon', 'life', 6 + scene.lives * 11, round(5 - 14 * Ease.OUT(Ease.POWER(2))(pop)), 1, 1 - pop);
-    hudText(String(scene.score | 0).padStart(6, '0'), 240, 4, {scale: 2, color: PALC.c});
+    hudText(String(scene.score | 0).padStart(6, '0'), 240, 3, {scale: 2, color: PALC.c});
 
     // the jink chain under the score, with its timer bar (design 7.5)
     if (Score.chain)
     {
         const left = Score.chainLeft() / TUNE.chainWindow;
-        hudText('JINK X' + Score.chain, 240, 20, {color: Score.chain >= 3 ? PALC.u : PALC.c});
-        hudRect(220, 28, 40, 2, PAL.k);
-        hudRect(220, 28, round(40 * left), 2, PAL.u);
+        hudText('JINK X' + Score.chain, 240, 21, {color: Score.chain >= 3 ? PALC.u : PALC.c});
+        hudRect(220, 30, 40, 2, PAL.k);
+        hudRect(220, 30, round(40 * left), 2, PAL.u);
     }
     // the leveret tracker: filled when banked, blinking while in the line, a dark silhouette while hidden
     const total = scene.leveretTotal, inLine = scene.line ? scene.line.length : 0;
@@ -106,7 +106,7 @@ function hudDraw(scene)
         hudText(formatTime(scene.stageTime), 470, 17, {align: 'right', color: PALC.a});
         return;
     }
-    hudText(String(scene.stageIndex + 1), 470, 5, {align: 'right', color: PALC.u});
+    hudText('STAGE ' + (scene.stageIndex + 1), 470, 5, {align: 'right', color: PALC.u});
     hudText(formatTime(scene.stageTime), 470, 17, {align: 'right', color: PALC.a});
 }
 
@@ -179,10 +179,14 @@ function hudThump()
         hudRect(7 + i * 8, 18, 4, 4, flash ? PAL.w : lit ? (pulse ? PAL.y : PAL.u) : PAL.P);
     }
     full && hudText(isTouchDevice ? 'THUMP!' : 'THUMP: SPACE', 32, 17, {align: 'left', color: pulse ? PALC.u : PALC.c});
-    if (timeReal < Thump.hintUntil && (timeReal * 4 | 0) % 2)
-        hudText('PRESS ' + (isTouchDevice ? 'THUMP' : 'SPACE') + ' - STUNS EVERY PREDATOR NEAR YOU', 240, 36,
-            {color: PALC.u});
-    if (isTouchDevice)
+    if (timeReal < Thump.hintUntil)
+    {
+        const hint = 'PRESS ' + (isTouchDevice ? 'THUMP' : 'SPACE') + ' - STUNS EVERY PREDATOR NEAR YOU';
+        const w = pixelFontWidth(hint) + 10;
+        hudRect(240 - w / 2, 33, w, 13, PALC.k.withAlpha(.8).toString()); // a backing, it sits on the top fence
+        hudText(hint, 240, 36, {color: (timeReal * 4 | 0) % 2 ? PALC.u : PALC.c});
+    }
+    if (isTouchDevice && !hudTouchPadOn())
     {
         hudCircle(450, 240, 18, full ? PAL.u : PAL.P, PAL.k, 2);
         hudText('THUMP', 450, 237, {color: full ? PALC.k : PALC.c, shadow: false});
@@ -191,6 +195,9 @@ function hudThump()
 
 // the pause button between the score and the leveret tracker, shown to touch and mouse players (design 7.5)
 const HUD_PAUSE = {x: 302, y: 4, w: 12, h: 12};
+
+/** Is the engine's on-screen d-pad up? It has its own THUMP button, so the HUD's circle steps aside */
+function hudTouchPadOn() { return !!(isTouchDevice && Save.data && Save.data.options.touchPad); }
 
 function hudPauseButtonShown() { return isTouchDevice || usingMouseInput(); }
 

@@ -25,13 +25,14 @@ const EndingScene =
         this.newlyUnlocked = !s.endlessUnlocked;
         s.endlessUnlocked = true;
         Save.write();
-        // where each leveret settles: rings round the hare in the chamber
+        // where each leveret settles: arcs over the hare in the chamber, from the floor on one side to the other,
+        // clear of the hare (x 224-256, y 134-166) and inside the chamber's dome (centre 240,170, radius 86)
         this.spots = [];
         for (let i = 0; i < this.leverets; ++i)
         {
             const ring = i < 10 ? 0 : i < 22 ? 1 : 2, k = i - [0, 10, 22][ring], n = [10, 12, 7][ring];
-            const angle = (k + .5) / n * PI - PI, rx = 40 + ring * 22, ry = 14 + ring * 9;
-            this.spots.push(vec2(240 + Math.cos(angle) * rx, 168 - Math.sin(angle) * ry * -1 + ring * 2));
+            const angle = (k + .5) / n * PI, rx = 44 + ring * 20, ry = 40 + ring * 14;
+            this.spots.push(vec2(240 - Math.cos(angle) * rx, 162 - Math.sin(angle) * ry));
         }
     },
 
@@ -67,10 +68,10 @@ const EndingScene =
         for (let i = 0; i < 60; ++i)
             hudRect((i * 131) % 480, 86 + (i * 71) % 180, 2, 1, '#3d212d');
         hudCircle(240, 170, 86, '#bd6c4a', '#3d212d', 3);
+        const glow = .25 + .05 * Math.sin(t * 2);
+        hudCircle(240, 150, 60, `rgba(253,190,83,${glow})`); // the lamp, under the floor's earth so it stays inside
         hudRect(150, 170, 180, 90, '#763b36'); // the chamber's flat floor
         hudRect(150, 168, 180, 3, '#3d212d');
-        const glow = .25 + .05 * Math.sin(t * 2);
-        hudCircle(240, 150, 60, `rgba(253,190,83,${glow})`);
         // the tunnel up to the meadow
         hudRect(316, 82, 14, 60, '#bd6c4a');
 
@@ -94,7 +95,7 @@ const EndingScene =
             const s = Save.data;
             hudText('TOTAL ' + String(Save.totalBest()).padStart(6, '0'), 210, 50, {scale: 2, color: PALC.u});
             hudSprite('carrot', 'full', 286, 47);
-            hudText(Save.totalCarrots() + '/' + STAGES.length * 3, 304, 52, {scale: 2, align: 'left', color: PALC.c});
+            hudText(Save.totalCarrots() + '/' + STAGES.length * 3, 304, 50, {scale: 2, align: 'left', color: PALC.c});
         }
         if (t > done + 1)
         {

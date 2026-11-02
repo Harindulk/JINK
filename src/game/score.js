@@ -92,7 +92,7 @@ const Score =
         const at = (line, dx=0)=> pos.add(vec2(dx, side * (.3 + 1.3 * line)));
         fxCallout('JINK!', at(1), {color: PALC.c});
         fxCallout(zig ? 'ZIG!' : 'ZAG!', at(2, zig ? -.75 : .75),
-            {color: zig ? PALC.l : PALC.y, delay: .1});
+            {color: zig ? PALC.i : PALC.y, delay: .1});
         let line = 3, words = .25;
         if (zigzag)
         {

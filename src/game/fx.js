@@ -39,7 +39,7 @@ class FloatText extends EngineObject
     render()
     {
         const age = this.age();
-        if (age < 0 || age > this.life) return;
+        if (age < 0 || age > this.life || Tutorial.active) return; // the freeze prompt reads alone
         const pop = clamp(age / .12);
         const scale = this.textScale * juiceLerp(1.5, 1, Ease.OUT(Ease.BACK)(pop)); // pops in, then settles
         const rise = .6 * Ease.OUT(Ease.POWER(2))(clamp(age / this.life));
@@ -77,7 +77,7 @@ class DangerOverlay extends EngineObject
     {
         // an attack may draw its own tell (the hawk's ring and lane line)
         for (const a of Director.attacks)
-            a.render ? a.render() : fxDangerLine(a.lineStart(), a.lineEnd(), a.thick ? 4 : 3);
+            a.render ? a.render() : fxDangerLine(a.lineStart(), a.lineEnd(), a.thick ? 5 : 3);
     }
 }
 

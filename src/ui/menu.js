@@ -153,11 +153,11 @@ class Menu
 
     render()
     {
-        const n = this.items.length, top = this.rect(0).y - (this.title ? 22 : 6);
+        const n = this.items.length, top = this.rect(0).y - (this.title ? 26 : 6);
         const bottom = this.rect(n - 1).y + this.rect(n - 1).h + 6;
         if (this.panel)
         {
-            hudRect(this.x - this.width / 2 - 8, top, this.width + 16, bottom - top, PALC.p.withAlpha(.9).toString());
+            hudRect(this.x - this.width / 2 - 8, top, this.width + 16, bottom - top, PALC.p.withAlpha(.97).toString()); // near solid: the demo's callouts never show through
             hudRect(this.x - this.width / 2 - 8, top, this.width + 16, 2, PAL.u);
         }
         this.title && hudText(this.title, this.x, top + 6, {scale: 2, color: PALC.u});
@@ -167,7 +167,7 @@ class Menu
             const disabled = this.isDisabled(i);
             let label = typeof item.label === 'function' ? item.label() : item.label;
             if (this.asking === item)
-                label = item.confirm + (isTouchDevice ? ' TAP = YES' : ' ENTER = YES');
+                label = item.confirm + (isTouchDevice ? ' - TAP = YES' : usingMouseInput() ? ' - CLICK = YES' : ' - ENTER = YES');
             const color = disabled ? PALC.P : on ? PALC.u : PALC.c;
             on && hudRect(r.x, r.y, r.w, r.h, PALC.k.withAlpha(.5).toString());
             if (item.value)

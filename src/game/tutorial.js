@@ -131,11 +131,23 @@ const Tutorial =
             hudRect(x - 6, y - 6, 12, 12, pulse ? PAL.u : PAL.c);
             hudText(glyph[d], x + 1, y - 3, {color: PALC.k, shadow: false});
         }
-        // above the hare (higher when the ^ key shows, so the hint never sits on it), or under it near the top
-        const above = h.y - (ways.includes(0) ? 66 : 52);
-        const top = above >= 38 ? above : min(h.y + 30, 226);
         const hint = isTouchDevice ? 'SWIPE OFF THE RED LINE' : 'TURN OFF THE RED LINE';
-        const half = pixelFontWidth(hint) / 2 + 6, x = clamp(h.x, half, 480 - half); // on screen at the edges
+        const half = max(pixelFontWidth(hint), pixelFontWidth('JINK!', 3)) / 2 + 6;
+        let x, top;
+        if (a.axis === 0)
+        {
+            // the line runs up or down the hare's column: the words go beside it, on the roomier side, past the keys
+            const side = h.x < 240 ? 1 : -1;
+            x = clamp(h.x + side * (half + 24), half, 480 - half);
+            top = clamp(h.y - 18, 38, 226);
+        }
+        else
+        {
+            // above the hare (higher when the ^ key shows, so the hint never sits on it), or under it near the top
+            const above = h.y - (ways.includes(0) ? 66 : 52);
+            top = above >= 38 ? above : min(h.y + 30, 226);
+            x = clamp(h.x, half, 480 - half); // on screen at the edges
+        }
         hudText('JINK!', x, top, {scale: 3, color: PALC.u});
         hudText(hint, x, top + 26, {color: PALC.c});
     },

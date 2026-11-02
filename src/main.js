@@ -41,6 +41,9 @@ function gameUpdatePost()
     // a frozen tick skips gameUpdate, the input is read here then
     Input.update();
     Input.tickDone = false;
+    // the on-screen d-pad (Options) steps aside on the results and game over, so taps reach their buttons
+    const s = getScene();
+    setTouchGamepadEnable(hudTouchPadOn() && !(s === PlayScene && ['results', 'gameover'].includes(s.state)));
     Juice.update();
     sfxUpdate();
     Input.mute && gameMute();

@@ -78,6 +78,12 @@ const StageSelectScene =
         const p = Input.press;
         if (p === 1 || p === 0) this.select(this.index + 1);
         else if (p === 3 || p === 2) this.select(this.index - 1);
+        if (Input.tap && hudPauseButtonShown() && this.backButtonHit(Input.tapPos))
+        {
+            sfxPlay('menuBack');
+            setScene(TitleScene);
+            return;
+        }
         if (Input.tap)
             for (let i = 0; i < STAGES.length; ++i)
                 if (Input.tapPos.distance(this.nodePos(i)) < 16)
@@ -126,11 +132,21 @@ const StageSelectScene =
         hudSprite('hare_side', 'idle', h.x - 16, h.y - 44 - arc, 2);
 
         this.renderPanel();
+        if (hudPauseButtonShown())
+        {
+            // a BACK button for touch and mouse players (the keys use Esc)
+            hudRect(6, 8, 44, 16, PAL.k);
+            hudRect(7, 9, 42, 14, PAL.P);
+            hudText('< BACK', 28, 12, {color: PALC.c});
+        }
+        hudRect(0, 252, 480, 15, PALC.k.withAlpha(.75).toString()); // a backing over the bottom fence
         hudText(isTouchDevice ? 'TAP A STAGE - TAP AGAIN TO PLAY' : 'LEFT/RIGHT CHOOSE - ENTER PLAY - ESC BACK',
             240, 256, {color: PALC.a});
     },
 
     // the selected stage's details
+    backButtonHit(p) { return p.x >= 6 && p.x < 50 && p.y >= 8 && p.y < 24; },
+
     renderPanel()
     {
         const i = this.index, stage = STAGES[i], s = Save.data.stages[i], open = Save.unlocked(i);
