@@ -1,7 +1,7 @@
 /*
     Medals, leaderboards and cloud save (design 10.7)
     - 8 achievements as WavedashMedals: on Wavedash an unlock is its achievement and Wavedash shows its own toast;
-      anywhere else (itch, local) the engine's medal popup shows and the unlock is kept in localStorage
+      anywhere else (itch, local) our pixel popup (JinkMedal) shows and the unlock is kept in localStorage
       (medalsInit, its own save name)
     - Leaderboards on Wavedash: STAGE_1..STAGE_6, TOTAL (the sum of the stage bests) and ENDLESS; a run with Assist on
       is never posted (design 5.6)
@@ -30,11 +30,32 @@ const MEDAL_DEFS = [
 const MEDAL = {};
 const MEDAL_SAVE_NAME = 'jink_medals_v1';
 
-/** Make the medals and restore their unlocks, in gameInit before platformInit */
+/** The medal popup as a pixel card over the HUD band; the engine's own is a 480x80 grey box of system-font text and
+ *  an emoji, a blur once the 480x270 canvas is scaled up */
+class JinkMedal extends WavedashMedal
+{
+    render(hidePercent=0)
+    {
+        if (!pixelFont.atlas) return;
+        const title = ('MEDAL - ' + this.name).toUpperCase(), text = this.description.toUpperCase();
+        const w = max(pixelFontWidth(title), pixelFontWidth(text)) + 38, h = 30;
+        const x = round(240 - w / 2), y = round(-(h + 2) * hidePercent);
+        hudRect(x, y, w, h, PAL.k);
+        hudRect(x + 1, y, w - 2, h - 1, PAL.p);
+        hudRect(x + 1, y + h - 3, w - 2, 2, PAL.u);
+        hudSprite('star', 'star', x + 8, y + 7, 2);
+        hudText(title, x + 30, y + 5, {align: 'left', color: PALC.u});
+        hudText(text, x + 30, y + 16, {align: 'left', color: PALC.c});
+    }
+}
+
+/** Make the medals and restore their unlocks, in gameInit after the first setScene (so the popup draws over the
+ *  scene's HUD) and before platformInit */
 function medalsSetup()
 {
     for (const [id, achievement, name, description, icon] of MEDAL_DEFS)
-        MEDAL[achievement] = new WavedashMedal(id, achievement, name, description, icon);
+        MEDAL[achievement] = new JinkMedal(id, achievement, name, description, icon);
+    setMedalDisplayTime(3.5); // it covers the HUD band, 5 s is long mid-stage
     headlessMode || window.JINK_TEST || medalsInit(MEDAL_SAVE_NAME);
 }
 

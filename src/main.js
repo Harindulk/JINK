@@ -19,13 +19,13 @@ function gameInit()
     setDebugWatermark(false);
     if (debug) setDebugKey('Backquote');
     Save.load();
-    medalsSetup();
     buildSprites();
     ambienceInit();
     engineAddLoad(pixelFontLoad()); // startup waits for the font
     sfxInit();
     musicPreload();
     setScene(TitleScene);
+    medalsSetup(); // after the first setScene: the medal popup draws over the scene's HUD
     // over every scene: a plugin made after the first setScene draws after the scene's renderPost (the toast)
     engineAddPlugin(undefined, ()=> hudOverlays());
     platformInit(); // last: the Wavedash plugin calls Wavedash.init, which lifts its loading screen
