@@ -28,7 +28,7 @@ function makeOptionsMenu(onClose, y=76)
         {label: 'MUSIC', ...volume('music')},
         {label: 'SOUND EFFECTS', ...volume('sfx', 'leveretFound')},
         {label: 'SOUND', value: ()=> o().muted ? 'OFF' : 'ON', change: ()=> gameMute()},
-        {label: 'ASSIST', value: ()=> o().assist ? 'ON' : 'OFF',
+        {label: 'ASSIST: 5 LIVES, LONG WARNINGS', value: ()=> o().assist ? 'ON' : 'OFF',
             change: ()=> { o().assist = !o().assist; save(); }},
         {label: 'SCREEN SHAKE', value: ()=> shakeNames[shakeIndex()],
             change: (step)=> { o().shake = shakes[mod(shakeIndex() + step, 3)]; save(); Juice.shake(.5); }},

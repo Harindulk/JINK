@@ -42,6 +42,13 @@ const Tutorial =
         if (!a || a.phase !== 'telegraph') return;
         const kind = this.kindOf(a.pred);
         if (!kind || this.seen(kind)) return;
+        if (a.jinked)
+        {
+            // already dodged on their own: nothing to teach, and a freeze now would ask for a second turn
+            Save.data.tutorial[kind] = true;
+            Save.write();
+            return;
+        }
         const wait = kind === 'hawk' ? .3 : .25;
         if (time - a.start < wait) return;
         this.active = {attack: a, kind, start: timeReal};
@@ -144,11 +151,12 @@ const Tutorial =
         else
         {
             // above the hare (higher when the ^ key shows, so the hint never sits on it), or under it near the top
-            const above = h.y - (ways.includes(0) ? 66 : 52);
+            const above = h.y - (ways.includes(0) ? 78 : 62);
             top = above >= 38 ? above : min(h.y + 30, 226);
             x = clamp(h.x, half, 480 - half); // on screen at the edges
         }
         hudText('JINK!', x, top, {scale: 3, color: PALC.u});
         hudText(hint, x, top + 26, {color: PALC.c});
+        hudText('AND NEVER RUN INTO ONE', x, top + 36, {color: PALC.t});
     },
 };

@@ -513,7 +513,7 @@ const PlayScene =
         }
         Juice.shake(.2);
         particleEffect('confetti', hare.pos.add(vec2(0, .6)));
-        fxCallout('MEADOW CLEAR!', hare.pos.add(vec2(0, 1.3)), {color: PALC.u, life: 1.8});
+        fxCallout('MEADOW CLEAR!', hare.pos.add(vec2(0, 2.4)), {color: PALC.u, life: 1.6, delay: .35}); // after the bank's points
         // the clear arpeggio in the stage song's key and mode, like the jink notes
         const [key, mode] = SFX_KEYS[this.stage.song] || SFX_KEYS.spring, third = mode === 'minor' ? 3 : 4;
         [0, third, 7, 12, 12 + third].forEach((semi, i)=> sfxLater('jinkZig', .1 * i, {semi: semi + key}));
@@ -652,16 +652,19 @@ const PlayScene =
         this.renderChevrons();
 
         // stage banner, slides in during the intro and out after it
-        const t = this.state === 'intro' ? this.stateTime : this.state === 'ready' ? TUNE.introTime + this.stateTime : 9;
+        const goal = this.stageIndex === 0 && !this.endless; // stage 1 says what to do, and keeps saying it until a key
+        let t = this.state === 'intro' ? this.stateTime : this.state === 'ready' ? TUNE.introTime + this.stateTime : 9;
         const show = TUNE.introTime + 1.2;
+        if (goal && this.state === 'ready') t = min(t, show - .3);
         if (t < show)
         {
             const slide = min(t / .25, 1, (show - t) / .25);
             const x = lerp(-200, 240, smoothStep(slide));
             // the middle band, unless the hare and its keycaps sit there; then above or below them
             const hy = worldToScreen(this.hare.pos).y, by = abs(hy - 126) < 48 ? (hy > 126 ? 52 : 200) : 112;
-            hudRect(0, by, 480, 28, PALC.p.withAlpha(.85 * slide).toString());
+            hudRect(0, by, 480, goal ? 40 : 28, PALC.p.withAlpha(.85 * slide).toString());
             hudText((this.endless ? '' : (this.stageIndex + 1) + ' - ') + this.stage.name, x, by + 6, {scale: 2, color: PALC.c});
+            goal && hudText('FIND THE LEVERETS IN THE TALL GRASS - BRING THEM HOME', x, by + 27, {color: PALC.u});
         }
 
         // four pulsing direction keycaps around the sitting hare (design 5.3)
