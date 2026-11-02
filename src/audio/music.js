@@ -38,9 +38,9 @@ function musicStart(file)
     const sound = musicSound(file);
     if (!sound.isLoaded() || music.playing === file) return;
     // fade in once audio runs; a play held for the first input starts at full volume
-    const fade = audioIsRunning();
-    music.instance = sound.playMusic(fade ? 0 : musicVolume);
-    fade && music.instance && music.instance.setVolume(musicVolume, .4);
+    const fade = audioIsRunning(), volume = music.ducked ? musicVolume * .4 : musicVolume;
+    music.instance = sound.playMusic(fade ? 0 : volume);
+    fade && music.instance && music.instance.setVolume(volume, .4);
     music.playing = file;
 }
 

@@ -16,7 +16,7 @@
 function ambienceShader()
 {
     if (Save.data && Save.data.options.tv)
-        return postProcessEffects(postProcessTV({noise: .04, scanlines: .18, scanlineSpacing: 2, glow: .4,
+        return postProcessEffects(postProcessTV({noise: .04, scanlines: .18, scanlineSpacing: 3, glow: 0,
             vignette: .6, curve: .02}));
     return postProcessEffects(postProcessGlow(.85, .5, 4), postProcessVignette(.45, 3));
 }

@@ -118,11 +118,13 @@ const Tutorial =
         context.save();
         context.beginPath();
         context.rect(0, 0, 480, 270);
+        context.arc(p.x, p.y, 20, 0, PI * 2);
+        context.clip('evenodd');
+        context.beginPath();
+        context.rect(0, 0, 480, 270);
         const pad = 14;
         context.rect(min(s.x, e.x, h.x) - pad, min(s.y, e.y, h.y) - pad,
             abs(max(s.x, e.x, h.x) - min(s.x, e.x, h.x)) + pad * 2, abs(max(s.y, e.y, h.y) - min(s.y, e.y, h.y)) + pad * 2);
-        context.moveTo(p.x + 20, p.y);
-        context.arc(p.x, p.y, 20, 0, PI * 2, true);
         context.fillStyle = PALC.p.withAlpha(.55).toString();
         context.fill('evenodd');
         context.restore();

@@ -151,9 +151,9 @@ function hudOverlays()
     const t = hudToastState;
     if (timeReal >= t.until) return;
     const a = min(1, (t.until - timeReal) / .3);
-    const w = pixelFont.atlas ? pixelFontWidth(t.text) + 12 : 80;
-    hudRect(4, 252, w, 14, PALC.k.withAlpha(.8 * a).toString());
-    hudText(t.text, 10, 255, {align: 'left', color: PALC.c, alpha: a});
+    const w = pixelFont.atlas ? pixelFontWidth(t.text) + 12 : 80, y = getScene() === TitleScene ? 216 : 252;
+    hudRect(4, y, w, 14, PALC.k.withAlpha(.8 * a).toString());
+    hudText(t.text, 10, y + 3, {align: 'left', color: PALC.c, alpha: a});
 }
 
 /** M or the gamepad's Back: sound off and on, from any scene */

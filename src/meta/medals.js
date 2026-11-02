@@ -30,22 +30,22 @@ const MEDAL_DEFS = [
 const MEDAL = {};
 const MEDAL_SAVE_NAME = 'jink_medals_v1';
 
-/** The medal popup as a pixel card over the HUD band; the engine's own is a 480x80 grey box of system-font text and
+/** The medal popup as a pixel card over the HUD band, in play only; the engine's own is a 480x80 grey box of system-font text and
  *  an emoji, a blur once the 480x270 canvas is scaled up */
 class JinkMedal extends WavedashMedal
 {
     render(hidePercent=0)
     {
-        if (!pixelFont.atlas) return;
+        if (!pixelFont.atlas || getScene() !== PlayScene) return; // a card never covers another screen's heading
         const title = ('MEDAL - ' + this.name).toUpperCase(), text = this.description.toUpperCase();
-        const w = max(pixelFontWidth(title), pixelFontWidth(text)) + 38, h = 30;
+        const w = max(pixelFontWidth(title), pixelFontWidth(text)) + 38, h = 34;
         const x = round(240 - w / 2), y = round(-(h + 2) * hidePercent);
         hudRect(x, y, w, h, PAL.k);
         hudRect(x + 1, y, w - 2, h - 1, PAL.p);
         hudRect(x + 1, y + h - 3, w - 2, 2, PAL.u);
-        hudSprite('star', 'star', x + 8, y + 7, 2);
-        hudText(title, x + 30, y + 5, {align: 'left', color: PALC.u});
-        hudText(text, x + 30, y + 16, {align: 'left', color: PALC.c});
+        hudSprite('star', 'star', x + 8, y + 9, 2);
+        hudText(title, x + 30, y + 7, {align: 'left', color: PALC.u});
+        hudText(text, x + 30, y + 18, {align: 'left', color: PALC.c});
     }
 }
 

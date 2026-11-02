@@ -222,8 +222,13 @@ const Input =
             this.swipeAnchor = undefined;
             this.pointerDir = DIR_NONE;
             this.pointerAxis = -1;
+            this.pointerLatch = false;
             return result;
         }
+        // a press on the pause menu or the HUD pause button is a button, not a turn, until it is let go
+        if (mouseWasPressed(0) && (paused || hudPauseButtonHit(mousePosScreen)))
+            this.pointerLatch = true;
+        if (this.pointerLatch) return result;
 
         if (isTouchDevice)
         {

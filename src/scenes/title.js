@@ -18,17 +18,19 @@ const TitleScene =
         Input.reset();
         setPaused(false);
         ambienceOff();
-        musicPlay('title');
         setCameraScale(TUNE.cameraScale);
         setCameraPos(vec2(...TUNE.cameraPos));
         this.startDemo();
         this.time = 0;
         this.panel = undefined; // 'options' or 'credits' over the menu
+        // Endless opens with the last stage cleared, also when the ending was skipped (Esc on the results)
+        const endless = ()=> Save.data.endlessUnlocked || Save.data.unlockAll ||
+            !!(Save.data.stages[STAGES.length - 1] || {}).cleared;
         this.menu = new Menu([
             {label: 'PLAY', action: ()=> this.play(Save.continueStage())},
             {label: 'STAGES', action: ()=> setScene(StageSelectScene)},
-            {label: ()=> Save.data.endlessUnlocked || Save.data.unlockAll ? 'ENDLESS' : 'ENDLESS (LOCKED)',
-                disabled: ()=> !Save.data.endlessUnlocked && !Save.data.unlockAll,
+            {label: ()=> endless() ? 'ENDLESS' : 'ENDLESS (LOCKED)',
+                disabled: ()=> !endless(),
                 action: ()=> this.play(ENDLESS_STAGE_INDEX, true)},
             {label: 'OPTIONS', action: ()=> this.openOptions()},
             {label: 'CREDITS', action: ()=> this.panel = 'credits'},
@@ -72,6 +74,7 @@ const TitleScene =
     update()
     {
         this.time += timeDelta;
+        musicPlay('title'); // here, not in enter: in enter it runs inside gameInit and the boot waits for the loop
         this.demo.update();
         this.demo.demoOver && this.startDemo();
     },

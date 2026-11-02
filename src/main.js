@@ -11,6 +11,7 @@
 setCanvasFixedSize(vec2(480, 270));
 setCanvasPixelated(true);
 setTilesPixelated(true);
+glSetAntialias(false); // MSAA blends the edges of circles and lines, smeared by the pixelated upscale
 
 function gameInit()
 {
@@ -25,6 +26,7 @@ function gameInit()
     sfxInit();
     musicPreload();
     setScene(TitleScene);
+    window.focus(); // an embedded frame (itch) takes the keys without a first click
     medalsSetup(); // after the first setScene: the medal popup draws over the scene's HUD
     // over every scene: a plugin made after the first setScene draws after the scene's renderPost (the toast)
     engineAddPlugin(undefined, ()=> hudOverlays());
