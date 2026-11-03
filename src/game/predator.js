@@ -19,7 +19,7 @@
     - BONK: only a predator ahead of the strike on its way, not one behind it or already overlapping it when the
       strike began
     - Subclasses give: name, priority, firstAttackTime(), stalkSpeed(), targetTile(), tryAttack(), and drawing
-    - leave(): the stage is clear, it puffs away; the Hawk (src/game/hawk.js) extends this class for the shared
+    - leave(): the stage is clear, it puffs away; the Hawk (src/game/raptor.js) extends this class for the shared
       attack, dizzy and BONK plumbing but runs its own update off the grid
 */
 
