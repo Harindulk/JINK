@@ -12,6 +12,22 @@ and 5th for audio.
 
 **Play it in the browser: [starfun-games.itch.io/jink](https://starfun-games.itch.io/jink)**
 
+## Jam results
+
+Rated by the other entrants in the jam. [See the results on itch.io](https://itch.io/jam/littlejs-jam/rate/5285883).
+
+| Criteria | Rank | Score* | Raw Score |
+|---|---|---|---|
+| Audio | #5 | 3.571 | 3.571 |
+| Gameplay | #11 | 3.571 | 3.571 |
+| Graphics | #13 | 3.857 | 3.857 |
+| Overall | #15 | 3.571 | 3.571 |
+| Innovation | #19 | 3.286 | 3.286 |
+| Theme | #24 | 3.857 | 3.857 |
+
+\* Scores are out of 5. itch.io adjusts the score of entries with few ratings; JINK! had enough that no adjustment
+was made, so both columns match.
+
 ## The game
 
 - Six stages through a year in the meadow: Clover Field, Hawk Hill, Hedgerows, Boar Wood, First Frost and Moonlit
